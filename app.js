@@ -295,27 +295,22 @@ function speakCall(text) {
   if (!isCalling) return;
   const clean = text.replace(/\*[^*]+\*/g, "").trim();
   if (!clean) { startListen(); return; }
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.resume();
-  const u = new SpeechSynthesisUtterance(clean), v = VOICES[currentChar?.voice] || VOICES.auto;
-  const info = (currentChar?.name || "") + (currentChar?.prompt || "") + (currentChar?.relation || "");
-  const isMale = v.gender === "male" || (v.gender === "auto" && (/男|他|先生|總裁|少爺|哥哥|學長|老公|男友|師尊|王爺|帝|君/.test(info) || currentChar?.avatar?.includes("male")));
-  u.lang = "zh-TW";
-  u.volume = 1.0;
-  u.pitch = v.gender === "auto" ? (isMale ? 0.92 : 1.1) : v.pitch;
-  u.rate = v.gender === "auto" ? (/高冷|清冷|禁慾|沉穩|霸道|總裁/.test(info) ? 0.9 : 1.0) : v.rate;
-  const vs = window.speechSynthesis.getVoices().filter(x => /zh|cmn|yue/i.test(x.lang));
-  const m = vs.find(x => isMale ? /Male|Yun|Zhi|Kangkang|男/i.test(x.name) : /Female|Hui|Yaoyao|Hsiao|Mei|女/i.test(x.name)) || vs;
-  if (m) u.voice = m;
   document.getElementById("call-status").textContent = "🔊 對方說話中...";
   document.getElementById("call-subtitle").textContent = clean;
   let done = false;
   const finish = () => { if (!done) { done = true; if (isCalling) startListen(); } };
-  u.onend = finish;
-  u.onerror = finish;
-  window.speechSynthesis.speak(u);
+  const url = `https://google.com{encodeURIComponent(clean.slice(0, 180))}`;
+  const audio = new Audio(url);
+  audio.onended = finish;
+  audio.onerror = () => {
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = "zh-TW"; u.onend = finish; u.onerror = finish;
+    window.speechSynthesis.speak(u);
+  };
+  audio.play().catch(audio.onerror);
   setTimeout(finish, Math.max(4000, clean.length * 450));
 }
+
 
 
 function startListen() {
