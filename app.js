@@ -386,12 +386,7 @@ document.getElementById("call-btn").onclick = () => {
   startListen();
 };
 
-  document.getElementById("call-char-name").textContent = currentChar.name;
-  document.getElementById("call-subtitle").textContent = "";
-  document.getElementById("call-overlay").style.display = "flex";
-  speechSynthesis.speak(new SpeechSynthesisUtterance("")); 
-  startListen();
-};
+ 
 document.getElementById("call-mute-btn").onclick = () => {
   isMuted = !isMuted;
   document.getElementById("call-mute-btn").textContent = isMuted ? "🔇 已靜音" : "🎙️ 麥克風開啟";
