@@ -1,0 +1,9 @@
+# 隱藏 API 金鑰與環境設定
+.env
+*.key
+
+# 隱藏系統與編輯器暫存檔
+.DS_Store
+.vscode/
+__pycache__/
+node_modules/
