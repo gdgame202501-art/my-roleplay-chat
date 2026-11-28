@@ -1,0 +1,15 @@
+{
+  "name": "AI 角色扮演聊天室",
+  "short_name": "角色聊天",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#6366f1",
+  "icons": [
+    {
+      "src": "https://flaticon.com",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
