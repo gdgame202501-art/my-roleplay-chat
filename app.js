@@ -30,17 +30,30 @@ const chatForm = document.getElementById("chat-form");
 const messageInput = document.getElementById("message-input");
 const sidebar = document.getElementById("sidebar");
 
-// 將 Firebase 錯誤碼翻譯成清楚的中文提示
+// 將自創帳號轉換為 Firebase 支援的內部識別格式
+function formatAccountToInternalEmail(rawUsername) {
+  const clean = rawUsername.trim().toLowerCase();
+  if (clean.includes("@")) return clean; // 若使用者自己打了信箱也相容
+  return `${clean}@roleplay.local`;
+}
+
+// 驗證帳號格式（僅允許英文字母、數字、底線與點）
+function isValidUsername(rawUsername) {
+  const clean = rawUsername.trim();
+  if (clean.includes("@")) return true;
+  return /^[a-zA-Z0-9._-]{3,30}$/.test(clean);
+}
+
 function translateAuthError(code) {
   switch (code) {
     case "auth/operation-not-allowed":
       return "尚未在 Firebase 後台開啟「電子郵件/密碼」登入功能！請到 Firebase > Authentication > Sign-in method 啟用。";
     case "auth/invalid-email":
-      return "電子郵件格式不正確（請輸入如 test@gmail.com 的格式）。";
+      return "帳號格式不正確（請使用 3 碼以上的英文字母或數字）。";
     case "auth/weak-password":
       return "密碼強度不足，請輸入至少 6 個字元的密碼。";
     case "auth/email-already-in-use":
-      return "這個電子郵件已經註冊過了，請直接按「登入」。";
+      return "這個帳號已經被註冊過了，請直接按「登入」或換一個帳號名稱。";
     case "auth/invalid-credential":
     case "auth/user-not-found":
     case "auth/wrong-password":
@@ -52,15 +65,20 @@ function translateAuthError(code) {
 
 // 登入
 document.getElementById("login-btn").onclick = async () => {
-  const email = document.getElementById("email-input").value.trim();
+  const username = document.getElementById("username-input").value;
   const pass = document.getElementById("password-input").value;
-  if (!email || !pass) {
-    authError.textContent = "請輸入電子郵件與密碼！";
+  if (!username.trim() || !pass) {
+    authError.textContent = "請輸入帳號與密碼！";
+    return;
+  }
+  if (!isValidUsername(username)) {
+    authError.textContent = "帳號請使用 3 碼以上的英文字母或數字！";
     return;
   }
   try {
     authError.textContent = "登入中...";
-    await signInWithEmailAndPassword(auth, email, pass);
+    const internalEmail = formatAccountToInternalEmail(username);
+    await signInWithEmailAndPassword(auth, internalEmail, pass);
     authError.textContent = "";
   } catch (err) {
     authError.textContent = translateAuthError(err.code);
@@ -69,15 +87,20 @@ document.getElementById("login-btn").onclick = async () => {
 
 // 註冊新帳號
 document.getElementById("register-btn").onclick = async () => {
-  const email = document.getElementById("email-input").value.trim();
+  const username = document.getElementById("username-input").value;
   const pass = document.getElementById("password-input").value;
-  if (!email || !pass) {
-    authError.textContent = "請先在上方輸入要註冊的電子郵件與密碼！";
+  if (!username.trim() || !pass) {
+    authError.textContent = "請先在上方輸入要註冊的自創帳號與密碼！";
+    return;
+  }
+  if (!isValidUsername(username)) {
+    authError.textContent = "帳號請使用 3 碼以上的英文字母或數字！";
     return;
   }
   try {
     authError.textContent = "建立帳號中...";
-    await createUserWithEmailAndPassword(auth, email, pass);
+    const internalEmail = formatAccountToInternalEmail(username);
+    await createUserWithEmailAndPassword(auth, internalEmail, pass);
     authError.textContent = "";
   } catch (err) {
     authError.textContent = translateAuthError(err.code);
@@ -238,6 +261,3 @@ document.getElementById("settings-btn").onclick = () => {
   document.getElementById("api-key-input").value = userApiKey;
   document.getElementById("settings-modal").classList.add("active");
 };
-document.getElementById("cancel-key-btn").onclick = () => document.getElementById("settings-modal").classList.remove("active");
-document.getElementById("open-sidebar-btn").onclick = () => sidebar.classList.add("open");
-document.getElementById("close-sidebar-btn").onclick = () => sidebar.classList.remove("open");
