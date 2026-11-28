@@ -311,6 +311,34 @@ function speakCall(text) {
   let done = false;
   const finish = () => { if (!done) { done = true; if (isCalling) startListen(); } };
 
+  const playNative = () => {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = "zh-TW";
+    u.volume = 1.0;
+    u.rate = 0.98;
+    const vs = window.speechSynthesis.getVoices().filter(x => /zh|cmn|yue/i.test(x.lang));
+    if (vs.length) u.voice = vs[0];
+    u.onend = finish;
+    u.onerror = finish;
+    window.speechSynthesis.speak(u);
+  };
+
+  callPlayer.src = "https://google.com" + encodeURIComponent(clean.slice(0, 150));
+  callPlayer.onended = finish;
+  callPlayer.onerror = playNative;
+  callPlayer.play().catch(playNative);
+  setTimeout(finish, Math.max(4000, clean.length * 420));
+}
+ {
+  if (!isCalling) return;
+  const clean = text.replace(/\*[^*]+\*/g, "").trim();
+  if (!clean) { startListen(); return; }
+  document.getElementById("call-status").textContent = "🔊 對方說話中...";
+  document.getElementById("call-subtitle").textContent = clean;
+  let done = false;
+  const finish = () => { if (!done) { done = true; if (isCalling) startListen(); } };
+
   const ttsUrl = "https://youdao.com" + encodeURIComponent(clean.slice(0, 150)) + "&le=zh";
   callPlayer.src = ttsUrl;
   callPlayer.onended = finish;
