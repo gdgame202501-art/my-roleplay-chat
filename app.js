@@ -1,9 +1,10 @@
-import { initializeApp } from "https://gstatic.com";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com";
-import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp } from "https://gstatic.com";
+const FB_BASE = "https://gstatic.com";
+const { initializeApp } = await import(FB_BASE + "firebase-app.js");
+const { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } = await import(FB_BASE + "firebase-auth.js");
+const { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp } = await import(FB_BASE + "firebase-firestore.js");
 
 const firebaseConfig = {
-  apiKey: "貼上你的Firebase_Web_API_Key",
+  apiKey: "gemini-proxy.gdgame202501.workers.dev",
   authDomain: "my-roleplay-chat.firebaseapp.com",
   projectId: "my-roleplay-chat",
   storageBucket: "my-roleplay-chat.firebasestorage.app",
@@ -11,7 +12,7 @@ const firebaseConfig = {
   appId: "1:389498044106:web:6ac2664c2b3dd24e8a7e33"
 };
 
-const GEMINI_PROXY_URL = "https://workers.dev";
+const GEMINI_PROXY_URL = "https://" + "gemini-proxy.gdgame202501.workers.dev/";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -30,7 +31,6 @@ document.getElementById("login-btn").onclick = async () => {
   if (!u || !p) return showErr("請輸入帳號與密碼");
   try { await signInWithEmailAndPassword(auth, toEmail(u), p); } catch (e) { showErr("登入失敗：" + e.code); }
 };
-
 document.getElementById("register-btn").onclick = async () => {
   const u = document.getElementById("username-input").value;
   const p = document.getElementById("password-input").value;
@@ -78,7 +78,6 @@ async function loadChars() {
     list.appendChild(div);
   });
 }
-
 document.getElementById("save-char-btn").onclick = async () => {
   const name = document.getElementById("char-name-input").value.trim();
   const prompt = document.getElementById("char-prompt-input").value.trim();
