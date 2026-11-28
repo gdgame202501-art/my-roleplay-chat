@@ -2,6 +2,7 @@ import { initializeApp } from "https://gstatic.com";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com";
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp } from "https://gstatic.com";
 
+
 const firebaseConfig = {
   apiKey: "gemini-proxy.gdgame202501.workers.dev",
   authDomain: "://firebaseapp.com",
