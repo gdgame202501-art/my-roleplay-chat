@@ -183,19 +183,16 @@ document.getElementById("save-group-btn").onclick = async () => {
   document.getElementById("group-modal").classList.remove("active");
   loadChars();
 };
-async function selectChar(c) {
-  currentChar = c;
-  const targetId = c.id;
-  document.getElementById("sidebar").classList.remove("open");
-  const hAv = document.getElementById("header-avatar");
-  hAv.src = c.isGroup ? "./logo.png" : (c.avatar || "./avatar-female.png");
-  hAv.style.display = "block";
-  document.getElementById("current-char-name").textContent = (c.isGroup ? "👥 " : "") + c.name;
-  document.getElementById("current-char-desc").textContent = c.isGroup ? `群組成員 ${c.members?.length || 0} 人` : `${c.relation || "好友"}｜${VOICES[c.voice]?.label || ""}`;
-  document.getElementById("call-btn").style.display = c.isGroup ? "none" : "block";
-  document.getElementById("edit-char-btn").style.display = c.isGroup ? "none" : "block";
-  document.getElementById("clear-chat-btn").style.display = "block";
-  document.getElementById("chat-form").style.display = "flex";
+document.getElementById("save-group-btn").onclick = async () => {
+  const name = document.getElementById("group-name-input").value.trim();
+  const checked = [...document.querySelectorAll("#group-members-list input:checked")].map(i => i.value);
+  if (!name || checked.length < 2) return alert("請填寫群組名稱並勾選至少 2 位成員！");
+  await addDoc(collection(db, "users", currentUser.uid, "characters"), {
+    name, isGroup: true, members: checked, avatar: "./logo.png", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  });
+  document.getElementById("group-modal").classList.remove("active");
+  loadChars();
+};
   loadChars();
   const box = document.getElementById("messages-container");
   box.innerHTML = "";
@@ -206,8 +203,7 @@ async function selectChar(c) {
   snap.forEach((d) => msgs.push(d.data()));
   msgs.sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
   msgs.forEach((m) => {
-    const histText = m.senderName ? `[${m.senderName}] ${m.text}` : m.text;
-    chatHistory.push({ role: m.role, parts: [{ text: histText }] });
+    chatHistory.push({ role: m.role, parts: [{ text: m.senderName ? `[${m.senderName}] ${m.text}` : m.text }] });
     addMsgUI(m.role, m.text, m.senderName, m.senderAvatar);
   });
   resetAutoChatTimer();
@@ -237,20 +233,16 @@ function addMsgUI(role, text, senderName = "", senderAvatar = "") {
     bubble.textContent = isAction ? seg.replace(/^\*|\*$/g, "") : seg;
     stack.appendChild(bubble);
   });
-  row.appendChild(av);
-  row.appendChild(stack);
-  box.appendChild(row);
-  box.scrollTop = box.scrollHeight;
+  row.appendChild(av); row.appendChild(stack);
+  box.appendChild(row); box.scrollTop = box.scrollHeight;
 }
 
 function showLoadingPlane() {
   const box = document.getElementById("messages-container");
   const div = document.createElement("div");
-  div.id = "loading-plane-indicator";
-  div.className = "loading-plane-row";
+  div.id = "loading-plane-indicator"; div.className = "loading-plane-row";
   div.innerHTML = `<img src="./loading-plane.png" class="loading-plane-img" alt="載入中"><span>正在傳送訊息...</span>`;
-  box.appendChild(div);
-  box.scrollTop = box.scrollHeight;
+  box.appendChild(div); box.scrollTop = box.scrollHeight;
 }
 function hideLoadingPlane() {
   const el = document.getElementById("loading-plane-indicator");
@@ -259,23 +251,14 @@ function hideLoadingPlane() {
 
 function buildCharSystemPrompt(c) {
   const v = VOICES[c.voice] || VOICES.puppy;
-  return `你現在正在進行角色扮演，請完全沉浸在角色中回覆：
-- 你的名字：${c.name}
-- 你與對方的關係：${c.relation || "至交好友"}
-- 你的聲線與說話氣質：${v.label}（${v.style}）
-- 角色設定與背景：${c.prompt}
-【重要對話規範】
-1. 若角色設定或名字涉及知名小說、電視劇、動漫或明星，請務必高度貼合原作的人物性格、說話口吻、經典習慣與背景關係，絕不崩人設（OOC）。
-2. 禁止一次輸出長篇大論或小作文！請像真人用通訊軟體聊天一樣，每次只推進一點點互動，回覆簡短自然（1～3句話即可）。
-3. 動作神態與說話台詞必須分開呈現：動作或心理描寫請用星號包起來（例如 *輕笑一聲，伸手揉了揉你的頭髮*），說出口的話直接寫在下一行，不要混在同一句裡。`;
+  return `你正在進行角色扮演，請完全沉浸回覆：名字「${c.name}」、關係「${c.relation || "至交好友"}」、聲線氣質「${v.label}（${v.style}）」、設定「${c.prompt}」。規範：1.若涉及知名小說/劇集/明星，務必高度貼合原作性格與口吻不OOC；2.禁止小作文，像真人傳訊息每次僅1~3句；3.動作神態用*星號*包起，說話台詞寫在下一行分開呈現。`;
 }
 document.getElementById("chat-form").onsubmit = async (e) => {
   e.preventDefault();
   const inp = document.getElementById("message-input");
   const text = inp.value.trim();
   if (!text || !currentChar) return;
-  const targetId = currentChar.id;
-  const targetChar = { ...currentChar };
+  const targetId = currentChar.id, targetChar = { ...currentChar };
   inp.value = "";
   addMsgUI("user", text);
   const col = collection(db, "users", currentUser.uid, "characters", targetId, "messages");
@@ -283,17 +266,12 @@ document.getElementById("chat-form").onsubmit = async (e) => {
   chatHistory.push({ role: "user", parts: [{ text }] });
   showLoadingPlane();
   try {
-    if (targetChar.isGroup) {
-      await handleGroupReply(targetChar, targetId, col);
-    } else {
-      await handleSingleReply(targetChar, targetId, col);
-    }
+    if (targetChar.isGroup) await handleGroupReply(targetChar, targetId, col);
+    else await handleSingleReply(targetChar, targetId, col);
   } catch (err) {
     hideLoadingPlane();
     if (currentChar?.id === targetId) addMsgUI("model", "⚠️ 錯誤：" + err.message);
-  } finally {
-    resetAutoChatTimer();
-  }
+  } finally { resetAutoChatTimer(); }
 };
 async function callGemini(sysText, contents) {
   const r = await fetch(GEMINI_PROXY_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system_instruction: { parts: [{ text: sysText }] }, contents }) });
@@ -301,6 +279,7 @@ async function callGemini(sysText, contents) {
   if (d.error) throw new Error(d.error.message || JSON.stringify(d.error));
   return d.candidates[0].content.parts.map(p => p.text || "").join("");
 }
+
 async function handleSingleReply(targetChar, targetId, col) {
   const reply = await callGemini(buildCharSystemPrompt(targetChar), chatHistory);
   hideLoadingPlane();
@@ -311,18 +290,10 @@ async function handleSingleReply(targetChar, targetId, col) {
   loadChars();
 }
 async function handleGroupReply(targetChar, targetId, col) {
-  const members = allCharsCache.filter(c => targetChar.members?.includes(c.id));
-  const info = members.map(m => `【${m.name}】(關係:${m.relation || "好友"}, 人設:${m.prompt})`).join("\n");
-  const sys = `這是多人LINE群組，成員有：\n${info}\n請根據對話選出1到3位成員輪流接話，嚴格只回傳JSON陣列，格式：[{"name":"成員名","text":"回覆內容(動作請用*星號*包起並換行)"}]，不要加任何markdown標記。`;
-  const raw = await callGemini(sys, chatHistory);
-  hideLoadingPlane();
-  let list = [];
-  try { list = JSON.parse(raw.replace(/```json|```/g, "").trim()); } catch { list = [{ name: members?.name || "群友", text: raw }]; }
-async function handleGroupReply(targetChar, targetId, col) {
   const members = allCharsCache.filter(c => !c.isGroup && targetChar.members?.includes(c.id));
-  const info = members.map(m => `ID:${m.id}｜名字:${m.name}｜關係:${m.relation || "好友"}｜人設:${m.prompt}`).join("\n");
-  const sys = `你是群組導演，群組「${targetChar.name}」成員如下：\n${info}\n請根據最新對話選出1到3位成員自然接話或互相吐槽。回覆必須是純JSON陣列格式，例如：[{"id":"成員ID","name":"成員名字","text":"*動作*\\n說的話"}]，嚴禁輸出其他多餘文字或Markdown標記。`;
-
+  if (!members.length) { hideLoadingPlane(); return; }
+  const info = members.map(m => `- ${m.name}（關係：${m.relation || "好友"}）：${m.prompt}`).join("\n");
+  const sys = `這是多人LINE群組「${targetChar.name}」。成員：\n${info}\n請安排1~3位合適成員輪流簡短接話（每人1~2句）。嚴格只回傳JSON陣列：[{"name":"成員名字","text":"發言內容"}]`;
   const raw = await callGemini(sys, chatHistory);
   hideLoadingPlane();
   const list = JSON.parse(raw.replace(/```json|```/g, "").trim());
@@ -386,6 +357,7 @@ async function handleCallVoice(said) {
   chatHistory.push({ role: "model", parts: [{ text: reply }] });
   speakCall(reply);
 }
+
 function startListen() {
   if (!isCalling || isMuted) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -397,17 +369,28 @@ function startListen() {
   recog.onerror = () => { if (isCalling && !isMuted) setTimeout(startListen, 800); };
   recog.start();
 }
-function startListen() {
-  if (!isCalling || isMuted) return;
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { alert("此瀏覽器不支援語音辨識"); return; }
-  recog = new SR();
-  recog.lang = "zh-TW";
-  document.getElementById("call-status").textContent = "🎙️ 正在聆聽...";
-  recog.onresult = (e) => handleCallVoice(e.results[0][0].transcript);
-  recog.onerror = () => { if (isCalling && !isMuted) setTimeout(startListen, 800); };
-  recog.start();
-}
+document.getElementById("call-btn").onclick = () => {
+  if (!currentChar || currentChar.isGroup) return;
+  isCalling = true; isMuted = false;
+  document.getElementById("call-avatar").src = currentChar.avatar || "./avatar-female.png";
+  document.getElementById("call-char-name").textContent = currentChar.name;
+  document.getElementById("call-subtitle").textContent = "";
+  document.getElementById("call-overlay").style.display = "flex";
+  startListen();
+};
+
+document.getElementById("call-mute-btn").onclick = () => {
+  isMuted = !isMuted;
+  document.getElementById("call-mute-btn").textContent = isMuted ? "🔇 已靜音" : "🎙️ 麥克風開啟";
+  if (isMuted && recog) recog.stop(); else startListen();
+};
+
+document.getElementById("call-hangup-btn").onclick = () => {
+  isCalling = false; speechSynthesis.cancel();
+  if (recog) recog.stop();
+  document.getElementById("call-overlay").style.display = "none";
+};
+
 document.getElementById("settings-btn").onclick = () => { setUserAv(userAvatar); document.getElementById("settings-modal").classList.add("active"); };
 document.getElementById("cancel-key-btn").onclick = () => document.getElementById("settings-modal").classList.remove("active");
 document.getElementById("save-key-btn").onclick = async () => {
