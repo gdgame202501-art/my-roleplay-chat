@@ -106,3 +106,100 @@ button { padding: 12px 16px; border: none; border-radius: 8px; font-size: 0.95re
   gap: 6px;
   flex-wrap: wrap;
 }
+.header-avatar, .char-item-avatar, .msg-avatar {
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.header-avatar { width: 38px; height: 38px; margin-right: 10px; }
+.char-item-avatar { width: 34px; height: 34px; margin-right: 10px; }
+.msg-avatar { width: 36px; height: 36px; }
+
+.char-item { display: flex; align-items: center; }
+
+.msg-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.msg-row.user { flex-direction: row-reverse; }
+
+.msg-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-width: 75%;
+}
+
+.msg-row.user .msg-stack { align-items: flex-end; }
+.msg-sender-name { font-size: 12px; color: #666; margin-bottom: 2px; }
+
+.msg-action {
+  background: rgba(0, 0, 0, 0.05);
+  color: #555;
+  font-style: italic;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 12px;
+}
+
+.loading-plane-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  color: #4a90e2;
+  font-size: 13px;
+}
+
+.loading-plane-img {
+  width: 28px;
+  height: 28px;
+  animation: planeFloat 1.2s ease-in-out infinite;
+}
+
+@keyframes planeFloat {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(6px, -5px) rotate(-8deg); }
+}
+
+.group-members-box {
+  max-height: 160px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 8px;
+  margin: 8px 0;
+}
+
+.call-overlay {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(160deg, #16213e, #0f3460);
+  color: #fff;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.call-avatar {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid rgba(255, 255, 255, 0.4);
+  margin-bottom: 16px;
+}
+
+.call-status { color: #a8dadc; margin: 8px 0 20px; font-size: 15px; }
+.call-subtitle { min-height: 48px; max-width: 85%; color: #f1faee; margin-bottom: 32px; line-height: 1.5; }
+.call-controls { display: flex; gap: 20px; }
+.call-ctrl-btn { padding: 12px 20px; border-radius: 30px; border: none; background: rgba(255,255,255,0.2); color: #fff; font-size: 15px; }
+.call-hangup-btn { padding: 12px 24px; border-radius: 30px; border: none; background: #e63946; color: #fff; font-size: 15px; }
