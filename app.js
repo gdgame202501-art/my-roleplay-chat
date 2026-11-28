@@ -16,6 +16,7 @@ const PROXY = P + "gemini-proxy.gdgame202501.workers" + ".dev/";
 const auth = getAuth(app), db = getFirestore(app);
 
 const VOICES = {
+  auto: { label: "自動還原原作聲線", pitch: 1.0, rate: 1.0, gender: "auto", style: "完全還原該明星、影視或小說人物原本真實的聲線質感、口癖與說話語調" },
   puppy: { label: "黏人小奶狗", pitch: 1.25, rate: 1.08, gender: "male", style: "撒嬌黏人、語氣軟萌熱情" },
   wolf: { label: "年下狼犬系", pitch: 1.05, rate: 1.05, gender: "male", style: "直球熱烈、忠誠護短、帶點占有欲" },
   ceo: { label: "低沉霸道總裁", pitch: 0.78, rate: 0.92, gender: "male", style: "冷靜強勢、惜字如金、充滿掌控欲" },
@@ -109,7 +110,7 @@ document.getElementById("new-char-btn").onclick = () => {
   editingCharId = null; document.getElementById("char-modal-title").textContent = "建立新角色";
   setCharAv("./avatar-female.png"); document.getElementById("char-name-input").value = "";
   document.getElementById("char-relation-select").value = "至交好友"; document.getElementById("char-relation-custom").style.display = "none";
-  document.getElementById("char-voice-input").value = "puppy"; document.getElementById("char-prompt-input").value = "";
+  document.getElementById("char-voice-input").value = "auto"; document.getElementById("char-prompt-input").value = "";
   document.getElementById("char-greeting-input").value = ""; document.getElementById("char-modal").classList.add("active");
 };
 
@@ -122,7 +123,7 @@ document.getElementById("edit-char-btn").onclick = () => {
   sel.value = isPreset ? currentChar.relation : "custom";
   document.getElementById("char-relation-custom").style.display = isPreset ? "none" : "block";
   document.getElementById("char-relation-custom").value = isPreset ? "" : (currentChar.relation || "");
-  document.getElementById("char-voice-input").value = currentChar.voice || "puppy";
+  document.getElementById("char-voice-input").value = currentChar.voice || "auto";
   document.getElementById("char-prompt-input").value = currentChar.prompt || "";
   document.getElementById("char-greeting-input").value = currentChar.greeting || "";
   document.getElementById("char-modal").classList.add("active");
@@ -216,9 +217,13 @@ function showLoadingPlane() {
 function hideLoadingPlane() { const el = document.getElementById("loading-plane-indicator"); if (el) el.remove(); }
 
 function buildCharSystemPrompt(c) {
-  const v = VOICES[c.voice] || VOICES.puppy;
-  return `你正在角色扮演：名字「${c.name}」、關係「${c.relation || "至交好友"}」、聲線「${v.label}（${v.style}）」、設定「${c.prompt}」。規範：1.若涉及知名小說/劇集/明星，高度貼合原作性格口吻不OOC；2.禁止小作文，像真人聊天每次1~3句；3.動作神態用*星號*包起，說話台詞寫在下一行分開呈現。`;
+  const v = VOICES[c.voice] || VOICES.auto;
+  const voiceRule = (!c.voice || c.voice === "auto")
+    ? "完全依照該現實明星、電視劇、動漫或小說人物在原作中的真實聲線、說話節奏、語氣詞與習慣口癖來表現，無需套用其他模板"
+    : `聲線氣質設定為「${v.label}（${v.style}）」`;
+  return `你正在進行深度角色扮演：名字「${c.name}」、與對方關係「${c.relation || "至交好友"}」、背景與設定「${c.prompt}」。規範：1.${voiceRule}，高度還原人物靈魂絕不OOC；2.禁止小作文，像真人用通訊軟體聊天每次僅1~3句；3.動作神態用*星號*包起，說話台詞寫在下一行分開呈現。`;
 }
+
 
 async function callGemini(sysText, contents) {
   const r = await fetch(PROXY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system_instruction: { parts: [{ text: sysText }] }, contents }) });
