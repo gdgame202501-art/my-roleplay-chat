@@ -162,7 +162,10 @@
       <button type="button" id="call-hangup-btn" class="call-hangup-btn">📴 掛斷</button>
     </div>
   </div>
-
+<script>
+  window.onerror = (msg, src, line) => alert("手機錯誤：" + msg + " (第" + line + "行)");
+  window.onunhandledrejection = (e) => alert("載入失敗：" + (e.reason?.message || e.reason));
+</script>
   <script type="module" src="app.js?v=12"></script>
   <script>
     if ("serviceWorker" in navigator) {
