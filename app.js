@@ -325,28 +325,6 @@ function speakCall(text) {
   callPlayer.play().catch(playNative);
   setTimeout(finish, Math.max(4000, clean.length * 420));
 }
- {
-  if (!isCalling) return;
-  const clean = text.replace(/\*[^*]+\*/g, "").trim();
-  if (!clean) { startListen(); return; }
-  document.getElementById("call-status").textContent = "🔊 對方說話中...";
-  document.getElementById("call-subtitle").textContent = clean;
-  let done = false;
-  const finish = () => { if (!done) { done = true; if (isCalling) startListen(); } };
-
-  const ttsUrl = "https://youdao.com" + encodeURIComponent(clean.slice(0, 150)) + "&le=zh";
-  callPlayer.src = ttsUrl;
-  callPlayer.onended = finish;
-  callPlayer.onerror = () => {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(clean);
-    u.lang = "zh-TW"; u.volume = 1.0; u.onend = finish; u.onerror = finish;
-    window.speechSynthesis.speak(u);
-  };
-  callPlayer.play().catch(callPlayer.onerror);
-  setTimeout(finish, Math.max(4000, clean.length * 420));
-}
-
 function startListen() {
   if (!isCalling || isMuted) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
