@@ -234,12 +234,7 @@ async function callGemini(sysText, contents) {
     else throw new Error(d.error.message || JSON.stringify(d.error));
   }
 }
-  const r = await fetch(PROXY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system_instruction: { parts: [{ text: sysText }] }, contents }) });
-  const d = await r.json();
-  if (d.error) throw new Error(d.error.message || JSON.stringify(d.error));
-  return d.candidates[0].content.parts.map(p => p.text || "").join("");
-}
-
+ 
 document.getElementById("chat-form").onsubmit = async (e) => {
   e.preventDefault();
   const inp = document.getElementById("message-input"), text = inp.value.trim();
