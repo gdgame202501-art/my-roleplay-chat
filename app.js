@@ -375,7 +375,17 @@ function startListen() {
 document.getElementById("call-btn").onclick = () => {
   if (!currentChar || currentChar.isGroup) return;
   isCalling = true; isMuted = false;
+  window.speechSynthesis.getVoices();
+  const unlock = new SpeechSynthesisUtterance(" ");
+  unlock.volume = 0;
+  window.speechSynthesis.speak(unlock);
   document.getElementById("call-avatar").src = currentChar.avatar || "./avatar-female.png";
+  document.getElementById("call-char-name").textContent = currentChar.name;
+  document.getElementById("call-subtitle").textContent = "";
+  document.getElementById("call-overlay").style.display = "flex";
+  startListen();
+};
+
   document.getElementById("call-char-name").textContent = currentChar.name;
   document.getElementById("call-subtitle").textContent = "";
   document.getElementById("call-overlay").style.display = "flex";
