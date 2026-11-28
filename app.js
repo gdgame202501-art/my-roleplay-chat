@@ -8,7 +8,7 @@ const { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sig
 const { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp } = await import(FB_BASE + "firebase-firestore.js");
 
 const firebaseConfig = {
-  apiKey: "gemini-proxy.gdgame202501.workers.dev",
+  apiKey: "AIzaSyDV4F2CV4Zf-2BnlI4UJ1yFAaxI4kynWzA",
   authDomain: "my-roleplay-chat.firebaseapp" + ".com",
   projectId: "my-roleplay-chat",
   storageBucket: "my-roleplay-chat.firebasestorage" + ".app",
