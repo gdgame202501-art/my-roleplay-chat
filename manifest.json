@@ -1,13 +1,19 @@
 {
-  "name": "AI 角色扮演聊天室",
-  "short_name": "角色聊天",
+  "name": "聊天室",
+  "short_name": "聊天室",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#6366f1",
+  "background_color": "#ffffff",
+  "theme_color": "#4a90e2",
   "icons": [
     {
-      "src": "https://flaticon.com",
+      "src": "./logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./logo.png",
       "sizes": "512x512",
       "type": "image/png"
     }
