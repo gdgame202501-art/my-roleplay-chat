@@ -315,23 +315,47 @@ function speakCall(text) {
 function startListen() {
   if (!isCalling || isMuted) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return alert("此瀏覽器不支援語音辨識");
-  recog = new SR(); recog.lang = "zh-TW";
-  document.getElementById("call-status").textContent = "🎙️ 正在聆聽...";
-  recog.onresult = async (e) => {
-    const said = e.results.transcript;
-    document.getElementById("call-status").textContent = "💭 對方思考中..."; addMsgUI("user", said);
+  if (!SR) return alert("此瀏覽器不支援語音辨識，請使用 Chrome 或 Safari");
+  let fullSaid = "", pauseTimer = null, submitted = false;
+  recog = new SR();
+  recog.lang = "zh-TW";
+  recog.continuous = true;
+  recog.interimResults = true;
+  document.getElementById("call-status").textContent = "🎙️ 正在聆聽...（講完停頓約3秒自動送出）";
+
+  const sendVoiceTurn = async () => {
+    const said = fullSaid.trim();
+    if (!said || submitted || !isCalling) return;
+    submitted = true;
+    try { recog.stop(); } catch (e) {}
+    document.getElementById("call-status").textContent = "💭 對方思考中...";
+    document.getElementById("call-subtitle").textContent = "你：" + said;
+    addMsgUI("user", said);
     const col = collection(db, "users", currentUser.uid, "characters", currentChar.id, "messages");
     await addDoc(col, { role: "user", text: said, createdAt: serverTimestamp() });
     chatHistory.push({ role: "user", parts: [{ text: said }] });
-    const reply = await callGemini(buildCharSystemPrompt(currentChar) + "\n現在是語音通話，請用口語回覆，不要動作描寫，限2句內。", chatHistory);
+    const reply = await callGemini(buildCharSystemPrompt(currentChar) + "\n現在是語音通話，請用自然口語回覆，不要動作描寫，限2句內。", chatHistory);
     addMsgUI("model", reply);
     await addDoc(col, { role: "model", text: reply, createdAt: serverTimestamp() });
     chatHistory.push({ role: "model", parts: [{ text: reply }] });
     speakCall(reply);
   };
-  recog.onerror = () => { if (isCalling && !isMuted) setTimeout(startListen, 800); };
-  recog.start();
+
+  recog.onresult = (e) => {
+    if (pauseTimer) clearTimeout(pauseTimer);
+    let finalPart = "", interimPart = "";
+    for (let i = 0; i < e.results.length; i++) {
+      if (e.results[i].isFinal) finalPart += e.results[i][0].transcript;
+      else interimPart += e.results[i][0].transcript;
+    }
+    fullSaid = finalPart || interimPart;
+    document.getElementById("call-subtitle").textContent = "🎙️ " + (finalPart + interimPart);
+    pauseTimer = setTimeout(sendVoiceTurn, 2800);
+  };
+
+  recog.onerror = () => { if (isCalling && !isMuted && !submitted) setTimeout(startListen, 800); };
+  recog.onend = () => { if (isCalling && !isMuted && !submitted) { if (fullSaid.trim()) sendVoiceTurn(); else setTimeout(startListen, 400); } };
+  try { recog.start(); } catch (err) {}
 }
 
 document.getElementById("call-btn").onclick = () => {
@@ -340,7 +364,9 @@ document.getElementById("call-btn").onclick = () => {
   document.getElementById("call-avatar").src = currentChar.avatar || "./avatar-female.png";
   document.getElementById("call-char-name").textContent = currentChar.name;
   document.getElementById("call-subtitle").textContent = "";
-  document.getElementById("call-overlay").style.display = "flex"; startListen();
+  document.getElementById("call-overlay").style.display = "flex";
+  speechSynthesis.speak(new SpeechSynthesisUtterance("")); 
+  startListen();
 };
 document.getElementById("call-mute-btn").onclick = () => {
   isMuted = !isMuted;
