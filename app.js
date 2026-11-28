@@ -291,6 +291,9 @@ async function triggerProactive(mode) {
 }
 
 let isCalling = false, isMuted = false, recog = null;
+const callPlayer = new Audio();
+const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
 function speakCall(text) {
   if (!isCalling) return;
   const clean = text.replace(/\*[^*]+\*/g, "").trim();
@@ -299,19 +302,19 @@ function speakCall(text) {
   document.getElementById("call-subtitle").textContent = clean;
   let done = false;
   const finish = () => { if (!done) { done = true; if (isCalling) startListen(); } };
-  const url = `https://google.com{encodeURIComponent(clean.slice(0, 180))}`;
-  const audio = new Audio(url);
-  audio.onended = finish;
-  audio.onerror = () => {
+
+  const ttsUrl = "https://youdao.com" + encodeURIComponent(clean.slice(0, 150)) + "&le=zh";
+  callPlayer.src = ttsUrl;
+  callPlayer.onended = finish;
+  callPlayer.onerror = () => {
+    window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
-    u.lang = "zh-TW"; u.onend = finish; u.onerror = finish;
+    u.lang = "zh-TW"; u.volume = 1.0; u.onend = finish; u.onerror = finish;
     window.speechSynthesis.speak(u);
   };
-  audio.play().catch(audio.onerror);
-  setTimeout(finish, Math.max(4000, clean.length * 450));
+  callPlayer.play().catch(callPlayer.onerror);
+  setTimeout(finish, Math.max(4000, clean.length * 420));
 }
-
-
 
 function startListen() {
   if (!isCalling || isMuted) return;
@@ -370,24 +373,27 @@ function startListen() {
 document.getElementById("call-btn").onclick = () => {
   if (!currentChar || currentChar.isGroup) return;
   isCalling = true; isMuted = false;
-  window.speechSynthesis.getVoices();
-  const unlock = new SpeechSynthesisUtterance(" ");
-  unlock.volume = 0;
-  window.speechSynthesis.speak(unlock);
+  callPlayer.src = SILENT_WAV;
+  callPlayer.play().catch(() => {});
+  window.speechSynthesis.speak(new SpeechSynthesisUtterance(" "));
   document.getElementById("call-avatar").src = currentChar.avatar || "./avatar-female.png";
   document.getElementById("call-char-name").textContent = currentChar.name;
   document.getElementById("call-subtitle").textContent = "";
   document.getElementById("call-overlay").style.display = "flex";
   startListen();
 };
-
  
 document.getElementById("call-mute-btn").onclick = () => {
   isMuted = !isMuted;
   document.getElementById("call-mute-btn").textContent = isMuted ? "🔇 已靜音" : "🎙️ 麥克風開啟";
   if (isMuted && recog) recog.stop(); else startListen();
 };
-document.getElementById("call-hangup-btn").onclick = () => { isCalling = false; speechSynthesis.cancel(); if (recog) recog.stop(); document.getElementById("call-overlay").style.display = "none"; };
+document.getElementById("call-hangup-btn").onclick = () => {
+  isCalling = false; isMuted = false;
+  callPlayer.pause(); window.speechSynthesis.cancel();
+  if (recog) { try { recog.abort(); } catch (e) {} }
+  document.getElementById("call-overlay").style.display = "none";
+};
 document.getElementById("settings-btn").onclick = () => { setUserAv(userAvatar); document.getElementById("settings-modal").classList.add("active"); };
 document.getElementById("cancel-key-btn").onclick = () => document.getElementById("settings-modal").classList.remove("active");
 document.getElementById("save-key-btn").onclick = async () => {
