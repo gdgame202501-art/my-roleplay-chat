@@ -183,16 +183,20 @@ document.getElementById("save-group-btn").onclick = async () => {
   document.getElementById("group-modal").classList.remove("active");
   loadChars();
 };
-document.getElementById("save-group-btn").onclick = async () => {
-  const name = document.getElementById("group-name-input").value.trim();
-  const checked = [...document.querySelectorAll("#group-members-list input:checked")].map(i => i.value);
-  if (!name || checked.length < 2) return alert("請填寫群組名稱並勾選至少 2 位成員！");
-  await addDoc(collection(db, "users", currentUser.uid, "characters"), {
-    name, isGroup: true, members: checked, avatar: "./logo.png", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
-  });
-  document.getElementById("group-modal").classList.remove("active");
-  loadChars();
-};
+async function selectChar(c) {
+  currentChar = c;
+  const targetId = c.id;
+  document.getElementById("sidebar").classList.remove("open");
+  const hAv = document.getElementById("header-avatar");
+  hAv.src = c.isGroup ? "./logo.png" : (c.avatar || "./avatar-female.png");
+  hAv.style.display = "block";
+  document.getElementById("current-char-name").textContent = (c.isGroup ? "👥 " : "") + c.name;
+  document.getElementById("current-char-desc").textContent = c.isGroup ? `群組成員 ${c.members?.length || 0} 人` : `${c.relation || "好友"}｜${VOICES[c.voice]?.label || ""}`;
+  document.getElementById("call-btn").style.display = c.isGroup ? "none" : "block";
+  document.getElementById("edit-char-btn").style.display = c.isGroup ? "none" : "block";
+  document.getElementById("clear-chat-btn").style.display = "block";
+  document.getElementById("chat-form").style.display = "flex";
+
   loadChars();
   const box = document.getElementById("messages-container");
   box.innerHTML = "";
