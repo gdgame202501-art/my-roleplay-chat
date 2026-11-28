@@ -322,8 +322,7 @@ async function handleGroupReply(targetChar, targetId, col) {
   const members = allCharsCache.filter(c => !c.isGroup && targetChar.members?.includes(c.id));
   const info = members.map(m => `ID:${m.id}｜名字:${m.name}｜關係:${m.relation || "好友"}｜人設:${m.prompt}`).join("\n");
   const sys = `你是群組導演，群組「${targetChar.name}」成員如下：\n${info}\n請根據最新對話選出1到3位成員自然接話或互相吐槽。回覆必須是純JSON陣列格式，例如：[{"id":"成員ID","name":"成員名字","text":"*動作*\\n說的話"}]，嚴禁輸出其他多餘文字或Markdown標記。`;
-  const raw = await callGemini(sys, chatHistory);
-  hideLoadingPlane();
+
   const raw = await callGemini(sys, chatHistory);
   hideLoadingPlane();
   const list = JSON.parse(raw.replace(/```json|```/g, "").trim());
