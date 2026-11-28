@@ -4,7 +4,7 @@ import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteD
 
 const firebaseConfig = {
   apiKey: "AIzaSyDV4F2CV4Zf-2BnlI4UJ1yFAaxI4kynWzA",
-  authDomain: "my-roleplay-chat.firebaseapp.com",
+  authDomain: "://firebaseapp.com",
   projectId: "my-roleplay-chat",
   storageBucket: "my-roleplay-chat.firebasestorage.app",
   messagingSenderId: "389498044106",
@@ -21,7 +21,6 @@ let userApiKey = "";
 let currentChar = null;
 let chatHistory = [];
 
-// DOM 元素
 const authScreen = document.getElementById("auth-screen");
 const appScreen = document.getElementById("app-screen");
 const authError = document.getElementById("auth-error");
@@ -31,32 +30,62 @@ const chatForm = document.getElementById("chat-form");
 const messageInput = document.getElementById("message-input");
 const sidebar = document.getElementById("sidebar");
 
-// 登入與註冊
+// 將 Firebase 錯誤碼翻譯成清楚的中文提示
+function translateAuthError(code) {
+  switch (code) {
+    case "auth/operation-not-allowed":
+      return "尚未在 Firebase 後台開啟「電子郵件/密碼」登入功能！請到 Firebase > Authentication > Sign-in method 啟用。";
+    case "auth/invalid-email":
+      return "電子郵件格式不正確（請輸入如 test@gmail.com 的格式）。";
+    case "auth/weak-password":
+      return "密碼強度不足，請輸入至少 6 個字元的密碼。";
+    case "auth/email-already-in-use":
+      return "這個電子郵件已經註冊過了，請直接按「登入」。";
+    case "auth/invalid-credential":
+    case "auth/user-not-found":
+    case "auth/wrong-password":
+      return "帳號或密碼錯誤，若尚未註冊請按「註冊新帳號」。";
+    default:
+      return "發生錯誤 (" + code + ")";
+  }
+}
+
+// 登入
 document.getElementById("login-btn").onclick = async () => {
   const email = document.getElementById("email-input").value.trim();
   const pass = document.getElementById("password-input").value;
+  if (!email || !pass) {
+    authError.textContent = "請輸入電子郵件與密碼！";
+    return;
+  }
   try {
-    authError.textContent = "";
+    authError.textContent = "登入中...";
     await signInWithEmailAndPassword(auth, email, pass);
+    authError.textContent = "";
   } catch (err) {
-    authError.textContent = "登入失敗：" + err.message;
+    authError.textContent = translateAuthError(err.code);
   }
 };
 
+// 註冊新帳號
 document.getElementById("register-btn").onclick = async () => {
   const email = document.getElementById("email-input").value.trim();
   const pass = document.getElementById("password-input").value;
+  if (!email || !pass) {
+    authError.textContent = "請先在上方輸入要註冊的電子郵件與密碼！";
+    return;
+  }
   try {
-    authError.textContent = "";
+    authError.textContent = "建立帳號中...";
     await createUserWithEmailAndPassword(auth, email, pass);
+    authError.textContent = "";
   } catch (err) {
-    authError.textContent = "註冊失敗：" + err.message;
+    authError.textContent = translateAuthError(err.code);
   }
 };
 
 document.getElementById("logout-btn").onclick = () => signOut(auth);
 
-// 監聽登入狀態
 onAuthStateChanged(auth, async (user) => {
   if (user) {
     currentUser = user;
@@ -71,7 +100,6 @@ onAuthStateChanged(auth, async (user) => {
   }
 });
 
-// 讀取雲端 API Key
 async function loadUserSettings() {
   const userDoc = await getDoc(doc(db, "users", currentUser.uid));
   if (userDoc.exists() && userDoc.data().geminiApiKey) {
@@ -81,7 +109,6 @@ async function loadUserSettings() {
   }
 }
 
-// 儲存 API Key 到雲端
 document.getElementById("save-key-btn").onclick = async () => {
   const key = document.getElementById("api-key-input").value.trim();
   if (!key) return alert("請輸入 Gemini API Key");
@@ -91,7 +118,6 @@ document.getElementById("save-key-btn").onclick = async () => {
   alert("API Key 已安全儲存並同步至你的帳號！");
 };
 
-// 讀取角色列表
 async function loadCharacters() {
   charListEl.innerHTML = "";
   const q = query(collection(db, "users", currentUser.uid, "characters"), orderBy("createdAt", "desc"));
@@ -106,7 +132,6 @@ async function loadCharacters() {
   });
 }
 
-// 建立新角色
 document.getElementById("save-char-btn").onclick = async () => {
   const name = document.getElementById("char-name-input").value.trim();
   const prompt = document.getElementById("char-prompt-input").value.trim();
@@ -130,7 +155,6 @@ document.getElementById("save-char-btn").onclick = async () => {
   await loadCharacters();
 };
 
-// 選擇角色並載入歷史對話
 async function selectCharacter(char) {
   currentChar = char;
   sidebar.classList.remove("open");
@@ -163,7 +187,6 @@ function appendMessageUI(role, text) {
   messagesContainer.scrollTop = messagesContainer.scrollHeight;
 }
 
-// 發送訊息與呼叫 Gemini API
 chatForm.onsubmit = async (e) => {
   e.preventDefault();
   if (!userApiKey) {
@@ -201,7 +224,6 @@ chatForm.onsubmit = async (e) => {
   }
 };
 
-// 清空對話紀錄
 document.getElementById("clear-chat-btn").onclick = async () => {
   if (!confirm("確定要清空與此角色的所有對話紀錄嗎？")) return;
   const msgCol = collection(db, "users", currentUser.uid, "characters", currentChar.id, "messages");
@@ -210,7 +232,6 @@ document.getElementById("clear-chat-btn").onclick = async () => {
   await loadMessages();
 };
 
-// 彈窗與手機側邊欄控制
 document.getElementById("new-char-btn").onclick = () => document.getElementById("char-modal").classList.add("active");
 document.getElementById("cancel-char-btn").onclick = () => document.getElementById("char-modal").classList.remove("active");
 document.getElementById("settings-btn").onclick = () => {
