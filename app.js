@@ -226,6 +226,14 @@ function buildCharSystemPrompt(c) {
 
 
 async function callGemini(sysText, contents) {
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch(PROXY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system_instruction: { parts: [{ text: sysText }] }, contents }) });
+    const d = await r.json();
+    if (!d.error) return d.candidates[0].content.parts.map(p => p.text || "").join("");
+    if (i < 2 && /high demand|overloaded|503|429/i.test(d.error.message || "")) await new Promise(res => setTimeout(res, 1200));
+    else throw new Error(d.error.message || JSON.stringify(d.error));
+  }
+}
   const r = await fetch(PROXY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system_instruction: { parts: [{ text: sysText }] }, contents }) });
   const d = await r.json();
   if (d.error) throw new Error(d.error.message || JSON.stringify(d.error));
