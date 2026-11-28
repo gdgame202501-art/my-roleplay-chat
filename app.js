@@ -411,7 +411,11 @@ document.getElementById("call-btn").onclick = () => {
   isCalling = true; isMuted = false;
   callPlayer.src = SILENT_WAV;
   callPlayer.play().catch(() => {});
-  window.speechSynthesis.speak(new SpeechSynthesisUtterance(" "));
+  window.speechSynthesis.cancel();
+  const unlock = new SpeechSynthesisUtterance("喂");
+  unlock.lang = "zh-TW";
+  unlock.volume = 0.01;
+  window.speechSynthesis.speak(unlock);
   document.getElementById("call-avatar").src = currentChar.avatar || "./avatar-female.png";
   document.getElementById("call-char-name").textContent = currentChar.name;
   document.getElementById("call-subtitle").textContent = "";
