@@ -307,10 +307,13 @@ function speakCall(text) {
   if (m) u.voice = m;
   document.getElementById("call-status").textContent = "🔊 對方說話中...";
   document.getElementById("call-subtitle").textContent = clean;
-  u.onend = () => { if (isCalling) startListen(); };
+  let done = false;
+  const finish = () => { if (!done) { done = true; if (isCalling) startListen(); } };
+  u.onend = finish;
+  u.onerror = finish;
   speechSynthesis.speak(u);
+  setTimeout(finish, Math.max(4000, clean.length * 450));
 }
-
 
 function startListen() {
   if (!isCalling || isMuted) return;
@@ -321,7 +324,7 @@ function startListen() {
   recog.lang = "zh-TW";
   recog.continuous = true;
   recog.interimResults = true;
-  document.getElementById("call-status").textContent = "🎙️ 正在聆聽...（講完停頓約3秒自動送出）";
+  document.getElementById("call-status").textContent = "🎙️ 正在聆聽...（停頓約3秒自動送出）";
 
   const sendVoiceTurn = async () => {
     const said = fullSaid.trim();
@@ -330,23 +333,30 @@ function startListen() {
     try { recog.stop(); } catch (e) {}
     document.getElementById("call-status").textContent = "💭 對方思考中...";
     document.getElementById("call-subtitle").textContent = "你：" + said;
-    addMsgUI("user", said);
-    const col = collection(db, "users", currentUser.uid, "characters", currentChar.id, "messages");
-    await addDoc(col, { role: "user", text: said, createdAt: serverTimestamp() });
-    chatHistory.push({ role: "user", parts: [{ text: said }] });
-    const reply = await callGemini(buildCharSystemPrompt(currentChar) + "\n現在是語音通話，請用自然口語回覆，不要動作描寫，限2句內。", chatHistory);
-    addMsgUI("model", reply);
-    await addDoc(col, { role: "model", text: reply, createdAt: serverTimestamp() });
-    chatHistory.push({ role: "model", parts: [{ text: reply }] });
-    speakCall(reply);
+    try {
+      addMsgUI("user", said);
+      const col = collection(db, "users", currentUser.uid, "characters", currentChar.id, "messages");
+      await addDoc(col, { role: "user", text: said, createdAt: serverTimestamp() });
+      chatHistory.push({ role: "user", parts: [{ text: said }] });
+      const reply = await callGemini(buildCharSystemPrompt(currentChar) + "\n現在是語音通話，請用自然口語回覆，不要動作描寫，限2句內。", chatHistory);
+      if (!isCalling) return;
+      addMsgUI("model", reply);
+      await addDoc(col, { role: "model", text: reply, createdAt: serverTimestamp() });
+      chatHistory.push({ role: "model", parts: [{ text: reply }] });
+      speakCall(reply);
+    } catch (err) {
+      document.getElementById("call-status").textContent = "⚠️ 連線失敗，請再說一次";
+      document.getElementById("call-subtitle").textContent = err.message;
+      setTimeout(() => { if (isCalling) startListen(); }, 2500);
+    }
   };
 
   recog.onresult = (e) => {
     if (pauseTimer) clearTimeout(pauseTimer);
     let finalPart = "", interimPart = "";
     for (let i = 0; i < e.results.length; i++) {
-      if (e.results[i].isFinal) finalPart += e.results[i][0].transcript;
-      else interimPart += e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalPart += e.results[i].transcript;
+      else interimPart += e.results[i].transcript;
     }
     fullSaid = finalPart || interimPart;
     document.getElementById("call-subtitle").textContent = "🎙️ " + (finalPart + interimPart);
@@ -357,6 +367,7 @@ function startListen() {
   recog.onend = () => { if (isCalling && !isMuted && !submitted) { if (fullSaid.trim()) sendVoiceTurn(); else setTimeout(startListen, 400); } };
   try { recog.start(); } catch (err) {}
 }
+
 
 document.getElementById("call-btn").onclick = () => {
   if (!currentChar || currentChar.isGroup) return;
