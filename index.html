@@ -5,98 +5,85 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>AI 角色扮演聊天室</title>
   <link rel="manifest" href="manifest.json">
-  
-  <!-- iOS Safari 專屬桌面 App 設定 -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="角色聊天">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="apple-touch-icon" href="./icon.png">
-  <link rel="icon" type="image/png" href="./icon.png">
-  
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- 登入 / 註冊畫面 -->
   <div id="auth-screen" class="screen active">
     <div class="auth-box">
       <img src="./icon.png" class="app-logo" alt="Logo" onerror="this.style.display='none'">
       <h1>角色扮演聊天室</h1>
       <p class="subtitle">跨裝置雲端同步你的專屬角色與對話</p>
-      <input type="text" id="username-input" placeholder="請輸入自創帳號 (英數字，至少 3 碼)" autocomplete="username" required>
-      <input type="password" id="password-input" placeholder="請設定密碼 (至少 6 位英數字)" autocomplete="current-password" required>
+      <input type="text" id="username-input" placeholder="請輸入自創帳號 (英數字，至少 3 碼)" required>
+      <input type="password" id="password-input" placeholder="請設定密碼 (至少 6 位英數字)" required>
       <div class="btn-group">
-        <button id="login-btn" class="primary-btn">登入</button>
-        <button id="register-btn" class="secondary-btn">註冊新帳號</button>
+        <button type="button" id="login-btn" class="primary-btn">登入</button>
+        <button type="button" id="register-btn" class="secondary-btn">註冊新帳號</button>
       </div>
       <p id="auth-error" class="error-msg"></p>
     </div>
   </div>
 
-  <!-- 主應用程式畫面 -->
   <div id="app-screen" class="screen">
-    <!-- 側邊欄：角色列表與設定 -->
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-header">
         <h2>我的角色</h2>
-        <button id="close-sidebar-btn" class="mobile-only">✕</button>
+        <button type="button" id="close-sidebar-btn" class="mobile-only">✕</button>
       </div>
-      <button id="new-char-btn" class="primary-btn full-width">+ 新增角色</button>
+      <button type="button" id="new-char-btn" class="primary-btn full-width">+ 新增角色</button>
       <div id="char-list" class="char-list"></div>
       <div class="sidebar-footer">
-        <button id="settings-btn" class="secondary-btn full-width">⚙️ Gemini API 設定</button>
-        <button id="logout-btn" class="danger-btn full-width">登出帳號</button>
+        <button type="button" id="settings-btn" class="secondary-btn full-width">⚙️ Gemini API 設定</button>
+        <button type="button" id="logout-btn" class="danger-btn full-width">登出帳號</button>
       </div>
     </aside>
 
-    <!-- 聊天主視窗 -->
     <main class="chat-area">
       <header class="chat-header">
-        <button id="open-sidebar-btn" class="mobile-only">☰</button>
+        <button type="button" id="open-sidebar-btn" class="mobile-only">☰</button>
         <div class="chat-title-group">
           <h3 id="current-char-name">請先選擇或建立角色</h3>
           <span id="current-char-desc" class="char-subtitle"></span>
         </div>
-        <button id="clear-chat-btn" class="icon-btn" title="清空目前對話" style="display:none;">🗑️</button>
+        <button type="button" id="clear-chat-btn" class="icon-btn" style="display:none;">🗑️</button>
       </header>
-
       <div id="messages-container" class="messages-container">
-        <div class="empty-state">點擊左上角或左側「+ 新增角色」開始你的第一場冒險！</div>
+        <div class="empty-state">點擊「+ 新增角色」開始你的第一場冒險！</div>
       </div>
-
       <form id="chat-form" class="chat-input-area" style="display:none;">
-        <textarea id="message-input" rows="1" placeholder="輸入對話或動作（例如：*走進酒館* 你好啊...）" required></textarea>
+        <textarea id="message-input" rows="1" placeholder="輸入對話或動作..." required></textarea>
         <button type="submit" id="send-btn" class="primary-btn">發送</button>
       </form>
     </main>
   </div>
 
-  <!-- 彈窗：新增/編輯角色 -->
   <div id="char-modal" class="modal">
     <div class="modal-content">
       <h3>建立新角色</h3>
       <label>角色名稱</label>
-      <input type="text" id="char-name-input" placeholder="例如：傲嬌精靈弓箭手、賽博龐克駭客">
-      <label>角色人設與背景故事 (System Prompt)</label>
-      <textarea id="char-prompt-input" rows="5" placeholder="詳細描述角色的性格、說話口吻、世界觀以及與你的關係..."></textarea>
-      <label>開場白 (第一句話)</label>
+      <input type="text" id="char-name-input" placeholder="例如：傲嬌精靈弓箭手">
+      <label>角色人設與背景故事</label>
+      <textarea id="char-prompt-input" rows="5" placeholder="描述角色的性格、說話口吻與世界觀..."></textarea>
+      <label>開場白</label>
       <textarea id="char-greeting-input" rows="2" placeholder="角色見面時說的第一句話..."></textarea>
       <div class="btn-group">
-        <button id="save-char-btn" class="primary-btn">儲存角色</button>
-        <button id="cancel-char-btn" class="secondary-btn">取消</button>
+        <button type="button" id="save-char-btn" class="primary-btn">儲存角色</button>
+        <button type="button" id="cancel-char-btn" class="secondary-btn">取消</button>
       </div>
     </div>
   </div>
 
-  <!-- 彈窗：設定 Gemini API Key -->
   <div id="settings-modal" class="modal">
     <div class="modal-content">
       <h3>⚙️ Gemini API 設定</h3>
-      <p class="hint">金鑰會儲存在你的雲端帳號中，所有裝置登入後皆可自動套用。</p>
+      <p class="hint">金鑰會儲存在你的雲端帳號中，跨裝置自動套用。</p>
       <label>Gemini API Key</label>
       <input type="password" id="api-key-input" placeholder="貼上 AIzaSy 開頭的金鑰">
       <div class="btn-group">
-        <button id="save-key-btn" class="primary-btn">儲存設定</button>
-        <button id="cancel-key-btn" class="secondary-btn">關閉</button>
+        <button type="button" id="save-key-btn" class="primary-btn">儲存設定</button>
+        <button type="button" id="cancel-key-btn" class="secondary-btn">關閉</button>
       </div>
     </div>
   </div>
