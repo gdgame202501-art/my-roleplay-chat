@@ -5,18 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>AI 角色扮演聊天室</title>
   <link rel="manifest" href="manifest.json">
+  
+  <!-- iOS Safari 專屬桌面 App 設定 -->
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="角色聊天">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <link rel="icon" type="image/png" href="./icon.png">
+  
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <!-- 登入 / 註冊畫面 -->
   <div id="auth-screen" class="screen active">
     <div class="auth-box">
-      <h1>🎭 角色扮演聊天室</h1>
+      <img src="./icon.png" class="app-logo" alt="Logo" onerror="this.style.display='none'">
+      <h1>角色扮演聊天室</h1>
       <p class="subtitle">跨裝置雲端同步你的專屬角色與對話</p>
-      <input type="email" id="email-input" placeholder="電子郵件 (Email)" required>
-      <input type="password" id="password-input" placeholder="密碼 (至少 6 位數)" required>
+      <input type="email" id="email-input" placeholder="請輸入電子郵件 (例如 name@gmail.com)" required>
+      <input type="password" id="password-input" placeholder="請設定密碼 (至少 6 位英數字)" required>
       <div class="btn-group">
         <button id="login-btn" class="primary-btn">登入</button>
         <button id="register-btn" class="secondary-btn">註冊新帳號</button>
