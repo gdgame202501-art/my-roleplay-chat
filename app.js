@@ -296,8 +296,6 @@ async function triggerProactive(mode) {
 let isCalling = false, isMuted = false, recog = null;
 const callPlayer = new Audio();
 const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-const callPlayer = new Audio();
-const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
 function speakCall(text) {
   if (!isCalling) return;
