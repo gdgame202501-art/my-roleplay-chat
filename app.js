@@ -2,61 +2,8 @@ import { initializeApp } from "https://gstatic.com";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com";
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp } from "https://gstatic.com";
 
-// 這裡必須放 Firebase 專案自己的設定（負責會員登入與資料庫）
 const firebaseConfig = {
-  apiKey: "貼上你的Firebase_Web_API_Key",
-  authDomain: "my-roleplay-chat.firebaseapp.com",
-  projectId: "my-roleplay-chat",
-  storageBucket: "my-roleplay-chat.firebasestorage.app",
-  messagingSenderId: "389498044106",
-  appId: "1:389498044106:web:6ac2664c2b3dd24e8a7e33"
-};
-
-// 這裡才是放你的 Cloudflare 後端代理網址（負責角色上網搜尋與 AI 對話）
-const GEMINI_PROXY_URL = "https://gemini-proxy.gdgame202501.workers.dev/";
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-
-let currentUser = null;
-let userApiKey = "";
-let currentChar = null;
-let chatHistory = [];
-
-// 已補回反引號 ` ` 修復第 19 行的語法錯誤
-const toEmail = (u) => u.trim().includes("@") ? u.trim().toLowerCase() : `${u.trim().toLowerCase()}@myroleplaychat.com`;
-const showErr = (m) => { document.getElementById("auth-error").textContent = m; alert(m); };
-
-document.getElementById("login-btn").onclick = async () => {
-  const u = document.getElementById("username-input").value;
-  const p = document.getElementById("password-input").value;
-  if (!u || !p) return showErr("請輸入帳號與密碼");
-  try { await signInWithEmailAndPassword(auth, toEmail(u), p); } catch (e) { showErr("登入失敗：" + e.code); }
-};
-
-document.getElementById("register-btn").onclick = async () => {
-  const u = document.getElementById("username-input").value;
-  const p = document.getElementById("password-input").value;
-  if (!u || !p) return showErr("請輸入帳號與密碼");
-  try { await createUserWithEmailAndPassword(auth, toEmail(u), p); } catch (e) { showErr("註冊失敗：" + e.code); }
-};
-
-document.getElementById("logout-btn").onclick = () => signOut(auth);
-
-onAuthStateChanged(auth, async (user) => {
-  if (user) {
-    currentUser = user;
-    document.getElementById("auth-screen").classList.remove("active");
-    document.getElementById("app-screen").classList.add("active");
-    const snap = await getDoc(doc(db, "users", user.uid));
-    if (snap.exists() && snap.data().geminiApiKey) userApiKey = snap.data().geminiApiKey;
-import { initializeApp } from "https://gstatic.com";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com";
-import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp } from "https://gstatic.com";
-
-const firebaseConfig = {
-  apiKey: "貼上你的Firebase_Web_API_Key",
+  apiKey: "gemini-proxy.gdgame202501.workers.dev",
   authDomain: "://firebaseapp.com",
   projectId: "my-roleplay-chat",
   storageBucket: "my-roleplay-chat.firebasestorage.app",
@@ -64,7 +11,6 @@ const firebaseConfig = {
   appId: "1:389498044106:web:6ac2664c2b3dd24e8a7e33"
 };
 
-// 你的 Cloudflare 後端代理網址（已內建 Google 搜尋與 Gemini API Key）
 const GEMINI_PROXY_URL = "https://workers.dev";
 
 const app = initializeApp(firebaseConfig);
@@ -75,7 +21,7 @@ let currentUser = null;
 let currentChar = null;
 let chatHistory = [];
 
-const toEmail = (u) => u.trim().includes("@") ? u.trim().toLowerCase() : `${u.trim().toLowerCase()}@myroleplaychat.com`;
+const toEmail = (u) => u.trim().includes("@") ? u.trim().toLowerCase() : u.trim().toLowerCase() + "@myroleplaychat.com";
 const showErr = (m) => { document.getElementById("auth-error").textContent = m; alert(m); };
 
 document.getElementById("login-btn").onclick = async () => {
@@ -107,7 +53,6 @@ onAuthStateChanged(auth, async (user) => {
   }
 });
 
-// 保留設定按鈕功能，提示已透過雲端代理連線
 const saveKeyBtn = document.getElementById("save-key-btn");
 if (saveKeyBtn) {
   saveKeyBtn.onclick = () => {
@@ -125,7 +70,10 @@ async function loadChars() {
     const c = { id: d.id, ...d.data() };
     const div = document.createElement("div");
     div.className = "char-item" + (currentChar?.id === c.id ? " active" : "");
-    div.innerHTML = `<span class="char-item-title">${c.name}</span>`;
+    const span = document.createElement("span");
+    span.className = "char-item-title";
+    span.textContent = c.name;
+    div.appendChild(span);
     div.onclick = () => selectChar(c);
     list.appendChild(div);
   });
@@ -168,7 +116,7 @@ async function selectChar(c) {
 function addMsgUI(role, text) {
   const box = document.getElementById("messages-container");
   const div = document.createElement("div");
-  div.className = `msg ${role}`;
+  div.className = "msg " + role;
   div.textContent = text;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
@@ -192,7 +140,7 @@ document.getElementById("chat-form").onsubmit = async (e) => {
       body: JSON.stringify({
         system_instruction: {
           parts: [{
-            text: `請完全沉浸在以下角色設定中進行角色扮演對話；若涉及指定小說或電視劇的人物背景、關係、台詞與劇情設定，請主動透過搜尋確認原作資料後再符合人設回覆：\n${currentChar.prompt}`
+            text: "請完全沉浸在以下角色設定中進行角色扮演對話；若涉及指定小說或電視劇的人物背景、關係、台詞與劇情設定，請主動透過搜尋確認原作資料後再符合人設回覆：\n" + currentChar.prompt
           }]
         },
         contents: chatHistory
