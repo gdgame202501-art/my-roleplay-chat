@@ -296,16 +296,21 @@ function speakCall(text) {
   const clean = text.replace(/\*[^*]+\*/g, "").trim();
   if (!clean) { startListen(); return; }
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(clean), v = VOICES[currentChar?.voice] || VOICES.puppy;
-  u.lang = "zh-TW"; u.pitch = v.pitch; u.rate = v.rate;
+  const u = new SpeechSynthesisUtterance(clean), v = VOICES[currentChar?.voice] || VOICES.auto;
+  const info = (currentChar?.name || "") + (currentChar?.prompt || "") + (currentChar?.relation || "");
+  const isMale = v.gender === "male" || (v.gender === "auto" && (/男|他|先生|總裁|少爺|哥哥|學長|老公|男友|師尊|王爺|帝|君/.test(info) || currentChar?.avatar?.includes("male")));
+  u.lang = "zh-TW";
+  u.pitch = v.gender === "auto" ? (isMale ? 0.92 : 1.1) : v.pitch;
+  u.rate = v.gender === "auto" ? (/高冷|清冷|禁慾|沉穩|霸道|總裁/.test(info) ? 0.9 : 1.0) : v.rate;
   const vs = speechSynthesis.getVoices().filter(x => x.lang.includes("zh"));
-  const m = vs.find(x => v.gender === "male" ? /Male|Yun|Zhi|Kangkang|男/i.test(x.name) : /Female|Hui|Yaoyao|Hsiao|女/i.test(x.name));
+  const m = vs.find(x => isMale ? /Male|Yun|Zhi|Kangkang|男/i.test(x.name) : /Female|Hui|Yaoyao|Hsiao|女/i.test(x.name));
   if (m) u.voice = m;
   document.getElementById("call-status").textContent = "🔊 對方說話中...";
   document.getElementById("call-subtitle").textContent = clean;
   u.onend = () => { if (isCalling) startListen(); };
   speechSynthesis.speak(u);
 }
+
 
 function startListen() {
   if (!isCalling || isMuted) return;
