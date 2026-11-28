@@ -75,3 +75,34 @@ button { padding: 12px 16px; border: none; border-radius: 8px; font-size: 0.95re
   .sidebar.open { transform: translateX(0); }
   .msg { max-width: 88%; }
 }
+.form-select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  background: #fff;
+}
+
+.avatar-upload-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+
+.avatar-preview-img {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #4a90e2;
+  flex-shrink: 0;
+}
+
+.avatar-upload-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
