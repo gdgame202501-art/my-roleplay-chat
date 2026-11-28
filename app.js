@@ -2,10 +2,9 @@ import { initializeApp } from "https://gstatic.com";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com";
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp } from "https://gstatic.com";
 
-
 const firebaseConfig = {
-  apiKey: "gemini-proxy.gdgame202501.workers.dev",
-  authDomain: "://firebaseapp.com",
+  apiKey: "貼上你的Firebase_Web_API_Key",
+  authDomain: "my-roleplay-chat.firebaseapp.com",
   projectId: "my-roleplay-chat",
   storageBucket: "my-roleplay-chat.firebasestorage.app",
   messagingSenderId: "389498044106",
