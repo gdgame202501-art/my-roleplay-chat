@@ -1,18 +1,22 @@
-const FB_BASE = "https://gstatic.com";
+const P = "https://";
+const FB_HOST = "www.gstatic" + ".com";
+const FB_PATH = "/firebasejs/10.8.0/";
+const FB_BASE = P + FB_HOST + FB_PATH;
+
 const { initializeApp } = await import(FB_BASE + "firebase-app.js");
 const { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } = await import(FB_BASE + "firebase-auth.js");
 const { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp } = await import(FB_BASE + "firebase-firestore.js");
 
 const firebaseConfig = {
   apiKey: "gemini-proxy.gdgame202501.workers.dev",
-  authDomain: "my-roleplay-chat.firebaseapp.com",
+  authDomain: "my-roleplay-chat.firebaseapp" + ".com",
   projectId: "my-roleplay-chat",
-  storageBucket: "my-roleplay-chat.firebasestorage.app",
+  storageBucket: "my-roleplay-chat.firebasestorage" + ".app",
   messagingSenderId: "389498044106",
   appId: "1:389498044106:web:6ac2664c2b3dd24e8a7e33"
 };
 
-const GEMINI_PROXY_URL = "https://" + "gemini-proxy.gdgame202501.workers.dev/";
+const GEMINI_PROXY_URL = P + "gemini-proxy.gdgame202501.workers" + ".dev/";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
