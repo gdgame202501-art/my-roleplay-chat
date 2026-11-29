@@ -27,6 +27,57 @@ const VOICES = {
   sweet: { label: "元氣活潑甜妹", pitch: 1.28, rate: 1.1, gender: "female", style: "甜美活潑、元氣滿滿、愛撒嬌" }
 };
 
+const BLUE_THEMES = {
+  "hazy-blue": {
+    "--bg-dark": "#16202a",
+    "--bg-panel": "#1f2d3d",
+    "--bg-input": "#2c3e50",
+    "--primary": "#6b8cae",
+    "--primary-hover": "#587899",
+    "--user-bubble": "#5b7fa3",
+    "--model-bubble": "#243447",
+    "--call-bg-start": "#1e3246",
+    "--call-bg-end": "#101923",
+    "--border": "#33485e"
+  },
+  "midnight-blue": {
+    "--bg-dark": "#0a1120",
+    "--bg-panel": "#121d33",
+    "--bg-input": "#1d2d4a",
+    "--primary": "#3b82f6",
+    "--primary-hover": "#2563eb",
+    "--user-bubble": "#2563eb",
+    "--model-bubble": "#16243f",
+    "--call-bg-start": "#15284c",
+    "--call-bg-end": "#09101f",
+    "--border": "#263b5e"
+  },
+  "glacier-blue": {
+    "--bg-dark": "#182430",
+    "--bg-panel": "#233445",
+    "--bg-input": "#31485e",
+    "--primary": "#7ea8be",
+    "--primary-hover": "#6592a9",
+    "--user-bubble": "#6693aa",
+    "--model-bubble": "#2a3e52",
+    "--call-bg-start": "#243a4f",
+    "--call-bg-end": "#121b24",
+    "--border": "#3d566e"
+  },
+  "cobalt-night": {
+    "--bg-dark": "#0c1426",
+    "--bg-panel": "#15223d",
+    "--bg-input": "#203359",
+    "--primary": "#4f7cac",
+    "--primary-hover": "#3d6691",
+    "--user-bubble": "#3e6996",
+    "--model-bubble": "#192949",
+    "--call-bg-start": "#192f57",
+    "--call-bg-end": "#09101f",
+    "--border": "#2b4370"
+  }
+};
+
 const USER_SEND_MODES = [
   { key: "speech", label: "💬 對話", short: "對話" },
   { key: "thought", label: "💭 想法", short: "想法" },
@@ -38,6 +89,121 @@ let chatHistory = [], allCharsCache = [], autoGreetTimer = null;
 let activeReadBtn = null;
 let userSendModeIndex = 0;
 
+let userTheme = "hazy-blue";
+let userCustomColors = {
+  primary: "#6b8cae",
+  bgDark: "#16202a",
+  userBubble: "#5b7fa3",
+  modelBubble: "#243447"
+};
+
+function isValidHex(h) {
+  return typeof h === "string" && /^#[0-9a-fA-F]{6}$/.test(h.trim());
+}
+
+function darkenHex(hex, amount = 0.16) {
+  if (!isValidHex(hex)) return "#587899";
+  const num = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, Math.round(((num >> 16) & 255) * (1 - amount)));
+  const g = Math.max(0, Math.round(((num >> 8) & 255) * (1 - amount)));
+  const b = Math.max(0, Math.round((num & 255) * (1 - amount)));
+  return "#" + [r, g, b].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+function applyTheme(themeKey = "hazy-blue", custom = userCustomColors) {
+  const root = document.documentElement;
+  if (themeKey === "custom") {
+    const p = isValidHex(custom?.primary) ? custom.primary : "#6b8cae";
+    const bg = isValidHex(custom?.bgDark) ? custom.bgDark : "#16202a";
+    const ub = isValidHex(custom?.userBubble) ? custom.userBubble : p;
+    const mb = isValidHex(custom?.modelBubble) ? custom.modelBubble : "#243447";
+    root.style.setProperty("--bg-dark", bg);
+    root.style.setProperty("--bg-panel", "#1f2d3d");
+    root.style.setProperty("--bg-input", "#2c3e50");
+    root.style.setProperty("--primary", p);
+    root.style.setProperty("--primary-hover", darkenHex(p, 0.16));
+    root.style.setProperty("--user-bubble", ub);
+    root.style.setProperty("--model-bubble", mb);
+    root.style.setProperty("--call-bg-start", "#1e3246");
+    root.style.setProperty("--call-bg-end", bg);
+    root.style.setProperty("--border", "#33485e");
+  } else {
+    const preset = BLUE_THEMES[themeKey] || BLUE_THEMES["hazy-blue"];
+    Object.entries(preset).forEach(([prop, val]) => {
+      root.style.setProperty(prop, val);
+    });
+  }
+  applyCharacterAccent(currentChar);
+}
+
+function applyCharacterAccent(charObj) {
+  const area = document.querySelector(".chat-area");
+  if (!area) return;
+  if (charObj && !charObj.isGroup && charObj.colorMode === "custom" && isValidHex(charObj.accentColor)) {
+    const c = charObj.accentColor;
+    area.style.setProperty("--char-accent", c);
+    area.style.setProperty("--char-bubble", darkenHex(c, 0.58));
+  } else {
+    area.style.removeProperty("--char-accent");
+    area.style.removeProperty("--char-bubble");
+  }
+}
+
+function syncSettingsThemeInputs() {
+  const sel = document.getElementById("theme-preset-select");
+  if (sel) sel.value = userTheme;
+  const pInp = document.getElementById("color-primary");
+  const bgInp = document.getElementById("color-bg-dark");
+  const ubInp = document.getElementById("color-user-bubble");
+  const mbInp = document.getElementById("color-model-bubble");
+
+  const activeObj = userTheme === "custom"
+    ? {
+        "--primary": userCustomColors.primary,
+        "--bg-dark": userCustomColors.bgDark,
+        "--user-bubble": userCustomColors.userBubble,
+        "--model-bubble": userCustomColors.modelBubble
+      }
+    : (BLUE_THEMES[userTheme] || BLUE_THEMES["hazy-blue"]);
+
+  if (pInp) pInp.value = activeObj["--primary"];
+  if (bgInp) bgInp.value = activeObj["--bg-dark"];
+  if (ubInp) ubInp.value = activeObj["--user-bubble"];
+  if (mbInp) mbInp.value = activeObj["--model-bubble"];
+}
+
+document.getElementById("theme-preset-select")?.addEventListener("change", (e) => {
+  const val = e.target.value;
+  userTheme = val;
+  if (val !== "custom") {
+    syncSettingsThemeInputs();
+    applyTheme(val, userCustomColors);
+  } else {
+    userCustomColors = {
+      primary: document.getElementById("color-primary")?.value || userCustomColors.primary,
+      bgDark: document.getElementById("color-bg-dark")?.value || userCustomColors.bgDark,
+      userBubble: document.getElementById("color-user-bubble")?.value || userCustomColors.userBubble,
+      modelBubble: document.getElementById("color-model-bubble")?.value || userCustomColors.modelBubble
+    };
+    applyTheme("custom", userCustomColors);
+  }
+});
+
+["color-primary", "color-bg-dark", "color-user-bubble", "color-model-bubble"].forEach((id) => {
+  document.getElementById(id)?.addEventListener("input", () => {
+    userTheme = "custom";
+    const sel = document.getElementById("theme-preset-select");
+    if (sel) sel.value = "custom";
+    userCustomColors = {
+      primary: document.getElementById("color-primary")?.value || "#6b8cae",
+      bgDark: document.getElementById("color-bg-dark")?.value || "#16202a",
+      userBubble: document.getElementById("color-user-bubble")?.value || "#5b7fa3",
+      modelBubble: document.getElementById("color-model-bubble")?.value || "#243447"
+    };
+    applyTheme("custom", userCustomColors);
+  });
+});
+
 function initUserSendModeToggle() {
   const form = document.getElementById("chat-form");
   const inp = document.getElementById("message-input");
@@ -46,7 +212,6 @@ function initUserSendModeToggle() {
   const btn = document.createElement("button");
   btn.id = "send-mode-btn";
   btn.type = "button";
-  btn.style.cssText = "padding:6px 10px;margin-right:6px;border-radius:10px;border:1px solid rgba(0,0,0,0.18);background:#f5f5f7;font-size:12px;cursor:pointer;white-space:nowrap;";
 
   const syncModeUI = () => {
     const m = USER_SEND_MODES[userSendModeIndex];
@@ -65,6 +230,7 @@ function initUserSendModeToggle() {
   syncModeUI();
 }
 initUserSendModeToggle();
+applyTheme(userTheme, userCustomColors);
 
 function compressImg(file) {
   return new Promise((res) => {
@@ -102,10 +268,17 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById("auth-screen").classList.remove("active");
     document.getElementById("app-screen").classList.add("active");
     const snap = await getDoc(doc(db, "users", user.uid));
-    if (snap.exists() && snap.data().userAvatar) userAvatar = snap.data().userAvatar;
+    if (snap.exists()) {
+      const d = snap.data();
+      if (d.userAvatar) userAvatar = d.userAvatar;
+      if (d.userTheme) userTheme = d.userTheme;
+      if (d.userCustomColors) userCustomColors = { ...userCustomColors, ...d.userCustomColors };
+    }
+    applyTheme(userTheme, userCustomColors);
     loadChars();
   } else {
     currentUser = null; currentChar = null;
+    applyCharacterAccent(null);
     document.getElementById("app-screen").classList.remove("active");
     document.getElementById("auth-screen").classList.add("active");
   }
@@ -150,6 +323,10 @@ document.getElementById("new-char-btn").onclick = () => {
   document.getElementById("char-voice-input").value = "auto";
   const vd = document.getElementById("char-voice-director-input");
   if (vd) vd.value = "";
+  const cm = document.getElementById("char-color-mode");
+  const ca = document.getElementById("char-accent-color");
+  if (cm) cm.value = "theme";
+  if (ca) ca.value = "#7ca3c8";
   document.getElementById("char-prompt-input").value = "";
   document.getElementById("char-greeting-input").value = ""; document.getElementById("char-modal").classList.add("active");
 };
@@ -166,6 +343,10 @@ document.getElementById("edit-char-btn").onclick = () => {
   document.getElementById("char-voice-input").value = currentChar.voice || "auto";
   const vd = document.getElementById("char-voice-director-input");
   if (vd) vd.value = currentChar.voiceDirector || "";
+  const cm = document.getElementById("char-color-mode");
+  const ca = document.getElementById("char-accent-color");
+  if (cm) cm.value = currentChar.colorMode === "custom" ? "custom" : "theme";
+  if (ca) ca.value = isValidHex(currentChar.accentColor) ? currentChar.accentColor : "#7ca3c8";
   document.getElementById("char-prompt-input").value = currentChar.prompt || "";
   document.getElementById("char-greeting-input").value = currentChar.greeting || "";
   document.getElementById("char-modal").classList.add("active");
@@ -177,12 +358,16 @@ document.getElementById("save-char-btn").onclick = async () => {
   const sel = document.getElementById("char-relation-select").value;
   const relation = sel === "custom" ? (document.getElementById("char-relation-custom").value.trim() || "好友") : sel;
   const voiceDirector = document.getElementById("char-voice-director-input")?.value.trim() || "";
+  const colorMode = document.getElementById("char-color-mode")?.value === "custom" ? "custom" : "theme";
+  const accentColor = document.getElementById("char-accent-color")?.value || "#7ca3c8";
   const data = {
     name,
     avatar: document.getElementById("char-avatar-input").value,
     relation,
     voice: document.getElementById("char-voice-input").value,
     voiceDirector,
+    colorMode,
+    accentColor,
     prompt,
     greeting: document.getElementById("char-greeting-input").value.trim(),
     updatedAt: serverTimestamp()
@@ -232,6 +417,7 @@ function formatHistoryEntry(m) {
 async function selectChar(c) {
   stopChatReadAloud();
   currentChar = c; const targetId = c.id;
+  applyCharacterAccent(c);
   document.getElementById("sidebar").classList.remove("open");
   const hAv = document.getElementById("header-avatar");
   hAv.src = c.isGroup ? "./logo.png" : (c.avatar || "./avatar-female.png"); hAv.style.display = "block";
@@ -409,8 +595,15 @@ function addMsgUI(role, text, senderName = "", senderAvatar = "", opts = {}) {
   const { isCall = false, msgType = "speech", charObj = null } = opts;
   const box = document.getElementById("messages-container"), row = document.createElement("div");
   row.className = "msg-row " + role;
+
+  const speakerChar = charObj || allCharsCache.find(x => x.name === senderName) || currentChar;
+  if (role === "model" && speakerChar && !speakerChar.isGroup && speakerChar.colorMode === "custom" && isValidHex(speakerChar.accentColor)) {
+    row.style.setProperty("--char-accent", speakerChar.accentColor);
+    row.style.setProperty("--char-bubble", darkenHex(speakerChar.accentColor, 0.58));
+  }
+
   const av = document.createElement("img"); av.className = "msg-avatar";
-  av.src = role === "user" ? userAvatar : (senderAvatar || charObj?.avatar || currentChar?.avatar || "./avatar-female.png");
+  av.src = role === "user" ? userAvatar : (senderAvatar || speakerChar?.avatar || "./avatar-female.png");
   const stack = document.createElement("div"); stack.className = "msg-stack";
 
   if (role === "model" && senderName) {
@@ -428,7 +621,6 @@ function addMsgUI(role, text, senderName = "", senderAvatar = "", opts = {}) {
     if (msgType === "thought") {
       const th = document.createElement("div");
       th.className = "msg-thought-bubble";
-      th.style.cssText = "font-size:12.5px;font-style:italic;opacity:0.85;padding:6px 10px;border-radius:10px;background:rgba(0,0,0,0.05);";
       th.textContent = `💭 想法：${text}`;
       stack.appendChild(th);
     } else if (msgType === "action") {
@@ -448,7 +640,6 @@ function addMsgUI(role, text, senderName = "", senderAvatar = "", opts = {}) {
     if (thoughts.length) {
       const aboveBox = document.createElement("div");
       aboveBox.className = "msg-above-box";
-      aboveBox.style.cssText = "font-size:12px;opacity:0.82;margin-bottom:4px;padding:4px 8px;border-left:2px solid rgba(120,120,140,0.45);";
       aboveBox.textContent = `💭 ${thoughts.join(" / ")}`;
       stack.appendChild(aboveBox);
     }
@@ -463,7 +654,6 @@ function addMsgUI(role, text, senderName = "", senderAvatar = "", opts = {}) {
     if (actions.length) {
       const belowBox = document.createElement("div");
       belowBox.className = "msg-below-box";
-      belowBox.style.cssText = "font-size:12px;opacity:0.82;margin-top:4px;padding:4px 8px;border-left:2px solid rgba(120,120,140,0.35);";
       belowBox.textContent = `🎬 ${actions.join(" / ")}`;
       stack.appendChild(belowBox);
     }
@@ -474,8 +664,6 @@ function addMsgUI(role, text, senderName = "", senderAvatar = "", opts = {}) {
       readBtn.className = "msg-read-btn";
       readBtn.dataset.speaking = "0";
       readBtn.textContent = "🔊 朗讀";
-      readBtn.style.cssText = "align-self:flex-start;margin-top:4px;padding:2px 8px;font-size:12px;border-radius:12px;border:1px solid rgba(0,0,0,0.15);background:rgba(255,255,255,0.85);cursor:pointer;";
-      const speakerChar = charObj || allCharsCache.find(x => x.name === senderName) || currentChar;
       readBtn.onclick = () => toggleChatReadAloud(text, speakerChar, readBtn);
       stack.appendChild(readBtn);
     }
@@ -533,372 +721,4 @@ document.getElementById("chat-form").onsubmit = async (e) => {
   inp.value = "";
   addMsgUI("user", text, "", "", { msgType: sendMode });
 
-  const col = collection(db, "users", currentUser.uid, "characters", targetId, "messages");
-  await addDoc(col, { role: "user", text, msgType: sendMode, createdAt: serverTimestamp() });
-  chatHistory.push({ role: "user", parts: [{ text: formatHistoryEntry({ role: "user", text, msgType: sendMode }) }] });
-  showLoadingPlane();
-
-  try {
-    if (targetChar.isGroup) {
-      const members = allCharsCache.filter(c => !c.isGroup && targetChar.members?.includes(c.id));
-      const info = members.map(m => `- ${m.name}（${m.relation || "好友"}）：${m.prompt}`).join("\n");
-      const raw = await callGemini(`多人LINE群組「${targetChar.name}」。成員：\n${info}\n安排1~3位成員簡短接話（每人1~2句）。嚴格只回傳JSON陣列：[{"name":"成員名字","text":"發言內容"}]`, chatHistory);
-      hideLoadingPlane();
-      const list = JSON.parse(raw.replace(/```json|```/g, "").trim());
-      for (const item of list) {
-        const m = members.find(x => x.name === item.name) || members[0];
-        if (currentChar?.id === targetId) addMsgUI("model", item.text, m.name, m.avatar, { charObj: m });
-        await addDoc(col, { role: "model", text: item.text, senderName: m.name, senderAvatar: m.avatar || "./avatar-female.png", createdAt: serverTimestamp() });
-        chatHistory.push({ role: "model", parts: [{ text: `[${m.name}] ${item.text}` }] });
-      }
-    } else {
-      const reply = await callGemini(buildCharSystemPrompt(targetChar, false), chatHistory);
-      hideLoadingPlane();
-      if (currentChar?.id === targetId) addMsgUI("model", reply, "", "", { charObj: targetChar });
-      await addDoc(col, { role: "model", text: reply, createdAt: serverTimestamp() });
-      chatHistory.push({ role: "model", parts: [{ text: reply }] });
-    }
-    await setDoc(doc(db, "users", currentUser.uid, "characters", targetId), { updatedAt: serverTimestamp() }, { merge: true });
-    loadChars();
-  } catch (err) {
-    hideLoadingPlane();
-    if (currentChar?.id === targetId) addMsgUI("model", "⚠️ 錯誤：" + err.message);
-  } finally { resetAutoChatTimer(); }
-};
-
-function resetAutoChatTimer() {
-  if (autoGreetTimer) clearTimeout(autoGreetTimer);
-  if (!currentUser || !currentChar || currentChar.isGroup) return;
-  autoGreetTimer = setTimeout(() => triggerProactive("idle"), 90000);
-}
-
-async function triggerProactive(mode) {
-  if (!currentUser || !currentChar || currentChar.isGroup) return;
-  const targetId = currentChar.id, targetChar = { ...currentChar };
-  const t = new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" });
-  const hint = mode === "return" ? `（系統：對方剛上線，現在${t}，主動自然問候1~2句）` : `（系統：對方已一陣子沒回你，現在${t}，符合人設主動搭話1~2句）`;
-  try {
-    const reply = await callGemini(buildCharSystemPrompt(targetChar, false), [...chatHistory, { role: "user", parts: [{ text: hint }] }]);
-    if (!reply || currentChar?.id !== targetId) return;
-    addMsgUI("model", reply, "", "", { charObj: targetChar });
-    await addDoc(collection(db, "users", currentUser.uid, "characters", targetId, "messages"), { role: "model", text: reply, createdAt: serverTimestamp() });
-    chatHistory.push({ role: "model", parts: [{ text: reply }] });
-    await setDoc(doc(db, "users", currentUser.uid, "characters", targetId), { updatedAt: serverTimestamp() }, { merge: true });
-    loadChars();
-  } catch (e) {}
-}
-
-// ==========================================
-// 語音通話系統（改善版瀏覽器 TTS + 自動偵測 & 按住說話 + 通話紀錄）
-// ==========================================
-let isCalling = false;
-let isMuted = false;
-let isHoldingPTT = false;
-let isSpeakingTTS = false;
-let recog = null;
-let pauseTimer = null;
-let pttBufferText = "";
-let autoBufferText = "";
-let turnSubmitting = false;
-let lastLoggedVoiceTurn = "";
-
-async function saveCallMessageToChat(targetId, role, text, charObj) {
-  const cleanText = (text || "").trim();
-  if (!cleanText || !currentUser || !targetId) return;
-  if (currentChar?.id === targetId) {
-    addMsgUI(role, cleanText, "", "", { isCall: true, msgType: "speech", charObj });
-  }
-  const col = collection(db, "users", currentUser.uid, "characters", targetId, "messages");
-  await addDoc(col, { role, text: cleanText, msgType: "speech", isCall: true, createdAt: serverTimestamp() });
-  chatHistory.push({ role, parts: [{ text: `（語音通話）${cleanText}` }] });
-  await setDoc(doc(db, "users", currentUser.uid, "characters", targetId), { updatedAt: serverTimestamp() }, { merge: true });
-}
-
-function stopSpeechRecognitionSafe() {
-  if (pauseTimer) { clearTimeout(pauseTimer); pauseTimer = null; }
-  if (recog) {
-    try { recog.onresult = null; recog.onerror = null; recog.onend = null; recog.stop(); } catch (e) {}
-    recog = null;
-  }
-}
-
-function speakCall(text) {
-  if (!isCalling) return;
-  const clean = cleanTextForSpeech(text);
-  if (!clean) {
-    if (!isMuted && !isHoldingPTT) startAutoListen();
-    return;
-  }
-
-  stopChatReadAloud();
-  stopSpeechRecognitionSafe();
-  isSpeakingTTS = true;
-
-  document.getElementById("call-status").textContent = "🔊 對方說話中...";
-  document.getElementById("call-subtitle").textContent = clean;
-
-  const synth = window.speechSynthesis;
-  if (!synth) {
-    isSpeakingTTS = false;
-    if (!isMuted && !isHoldingPTT) startAutoListen();
-    return;
-  }
-
-  let finished = false;
-  let safetyTimer = null;
-
-  const onDone = () => {
-    if (finished) return;
-    finished = true;
-    if (safetyTimer) { clearTimeout(safetyTimer); safetyTimer = null; }
-    isSpeakingTTS = false;
-    if (!isCalling) return;
-    if (isHoldingPTT) {
-      document.getElementById("call-status").textContent = "🎙️ 按住說話中...";
-    } else if (!isMuted) {
-      startAutoListen();
-    } else {
-      document.getElementById("call-status").textContent = "🔇 已靜音（可按住說話或解除靜音）";
-    }
-  };
-
-  try { synth.cancel(); } catch (e) {}
-
-  const preset = getVoicePreset(currentChar);
-  const utter = new SpeechSynthesisUtterance(clean);
-  const chosenVoice = pickChineseVoice(preset.gender);
-  if (chosenVoice) {
-    utter.voice = chosenVoice;
-    utter.lang = chosenVoice.lang || "zh-TW";
-  } else {
-    utter.lang = "zh-TW";
-  }
-
-  utter.pitch = preset.pitch;
-  utter.rate = preset.rate;
-  utter.volume = 1.0;
-
-  utter.onend = onDone;
-  utter.onerror = onDone;
-
-  const estMs = Math.min(25000, Math.max(4500, clean.length * 320 + 2500));
-  safetyTimer = setTimeout(onDone, estMs);
-
-  try {
-    synth.speak(utter);
-  } catch (err) {
-    onDone();
-  }
-}
-
-async function sendCallUtterance(userText) {
-  const said = (userText || "").trim();
-  if (!said || !isCalling || !currentChar || turnSubmitting) return;
-
-  const turnSig = `${currentChar.id}:${said}`;
-  if (lastLoggedVoiceTurn === turnSig) {
-    autoBufferText = "";
-    pttBufferText = "";
-    return;
-  }
-
-  turnSubmitting = true;
-  lastLoggedVoiceTurn = turnSig;
-  autoBufferText = "";
-  pttBufferText = "";
-  stopSpeechRecognitionSafe();
-
-  const targetId = currentChar.id;
-  const targetChar = { ...currentChar };
-
-  document.getElementById("call-status").textContent = "💭 對方思考中...";
-  document.getElementById("call-subtitle").textContent = "你：" + said;
-
-  try {
-    await saveCallMessageToChat(targetId, "user", said, targetChar);
-
-    const reply = await callGemini(buildCharSystemPrompt(targetChar, true), chatHistory);
-    if (!isCalling) return;
-
-    await saveCallMessageToChat(targetId, "model", reply, targetChar);
-    loadChars();
-
-    lastLoggedVoiceTurn = "";
-    turnSubmitting = false;
-    speakCall(reply);
-  } catch (err) {
-    lastLoggedVoiceTurn = "";
-    turnSubmitting = false;
-    if (!isCalling) return;
-    document.getElementById("call-status").textContent = "⚠️ 連線失敗，請再說一次";
-    document.getElementById("call-subtitle").textContent = err.message;
-    setTimeout(() => {
-      if (isCalling && !isMuted && !isHoldingPTT && !isSpeakingTTS) startAutoListen();
-    }, 2000);
-  }
-}
-
-function createRecognizer(mode) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    alert("此瀏覽器不支援語音辨識，請使用 Chrome 或 Safari");
-    return null;
-  }
-  const r = new SR();
-  r.lang = "zh-TW";
-  r.continuous = true;
-  r.interimResults = true;
-
-  let latestTranscript = "";
-
-  r.onresult = (e) => {
-    if (!isCalling || isSpeakingTTS || turnSubmitting) return;
-    let finalStr = "", interimStr = "";
-    for (let i = 0; i < e.results.length; i++) {
-      const t = e.results[i][0]?.transcript || "";
-      if (e.results[i].isFinal) finalStr += t;
-      else interimStr += t;
-    }
-    latestTranscript = (finalStr + interimStr).trim();
-    if (!latestTranscript) return;
-
-    if (mode === "ptt") {
-      pttBufferText = latestTranscript;
-      document.getElementById("call-status").textContent = "🎙️ 按住說話中...（放開送出）";
-      document.getElementById("call-subtitle").textContent = "🎙️ " + pttBufferText;
-    } else {
-      autoBufferText = latestTranscript;
-      document.getElementById("call-status").textContent = "🎙️ 正在聆聽...（停頓約 2.5 秒自動送出）";
-      document.getElementById("call-subtitle").textContent = "🎙️ " + autoBufferText;
-      if (pauseTimer) clearTimeout(pauseTimer);
-      pauseTimer = setTimeout(() => {
-        if (autoBufferText.trim() && !isHoldingPTT && !turnSubmitting) {
-          sendCallUtterance(autoBufferText);
-        }
-      }, 2500);
-    }
-  };
-
-  r.onerror = (ev) => {
-    if (!isCalling || turnSubmitting || isSpeakingTTS) return;
-    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
-      document.getElementById("call-status").textContent = "⚠️ 請允許麥克風權限";
-      return;
-    }
-    if (mode === "auto" && !isMuted && !isHoldingPTT) {
-      setTimeout(() => {
-        if (isCalling && !isMuted && !isHoldingPTT && !isSpeakingTTS && !turnSubmitting) startAutoListen();
-      }, 700);
-    }
-  };
-
-  r.onend = () => {
-    if (!isCalling || turnSubmitting || isSpeakingTTS) return;
-    if (mode === "auto") {
-      if (autoBufferText.trim() && !isHoldingPTT) {
-        sendCallUtterance(autoBufferText);
-      } else if (!isMuted && !isHoldingPTT) {
-        setTimeout(() => {
-          if (isCalling && !isMuted && !isHoldingPTT && !isSpeakingTTS && !turnSubmitting) startAutoListen();
-        }, 350);
-      }
-    } else if (mode === "ptt" && isHoldingPTT) {
-      setTimeout(() => {
-        if (isCalling && isHoldingPTT && !turnSubmitting) {
-          try { r.start(); } catch (e) {}
-        }
-      }, 200);
-    }
-  };
-
-  return r;
-}
-
-function startAutoListen() {
-  if (!isCalling || isMuted || isHoldingPTT || isSpeakingTTS || turnSubmitting) return;
-  stopSpeechRecognitionSafe();
-  autoBufferText = "";
-  recog = createRecognizer("auto");
-  if (!recog) return;
-  document.getElementById("call-status").textContent = "🎙️ 正在聆聽...（停頓約 2.5 秒自動送出）";
-  try {
-    recog.start();
-  } catch (e) {}
-}
-
-function startPushToTalk() {
-  if (!isCalling || isSpeakingTTS || turnSubmitting) return;
-  isHoldingPTT = true;
-  pttBufferText = "";
-  stopSpeechRecognitionSafe();
-  recog = createRecognizer("ptt");
-  if (!recog) { isHoldingPTT = false; return; }
-  document.getElementById("call-status").textContent = "🎙️ 按住說話中...（放開送出）";
-  document.getElementById("call-subtitle").textContent = "🎙️ 請開始說話...";
-  try {
-    recog.start();
-  } catch (e) {}
-}
-
-function endPushToTalk() {
-  if (!isHoldingPTT) return;
-  isHoldingPTT = false;
-  const spoken = pttBufferText.trim();
-  stopSpeechRecognitionSafe();
-
-  if (spoken && isCalling && !turnSubmitting) {
-    sendCallUtterance(spoken);
-  } else if (isCalling && !turnSubmitting && !isSpeakingTTS) {
-    if (!isMuted) startAutoListen();
-    else document.getElementById("call-status").textContent = "🔇 已靜音（可再次按住說話）";
-  }
-}
-
-async function speakCallOpening(targetChar) {
-  if (!isCalling || !targetChar) return;
-  document.getElementById("call-status").textContent = "📞 電話接通中...";
-  try {
-    const openPrompt = [...chatHistory, { role: "user", parts: [{ text: "（系統：語音通話剛接通，請用符合人設的口吻先自然打聲招呼，1~2句即可）" }] }];
-    const opening = await callGemini(buildCharSystemPrompt(targetChar, true), openPrompt);
-    if (!isCalling) return;
-    await saveCallMessageToChat(targetChar.id, "model", opening, targetChar);
-    loadChars();
-    speakCall(opening);
-  } catch (e) {
-    if (isCalling && !isMuted) startAutoListen();
-  }
-}
-
-document.getElementById("call-btn").onclick = () => {
-  if (!currentChar || currentChar.isGroup) return;
-  stopChatReadAloud();
-  isCalling = true;
-  isMuted = false;
-  isHoldingPTT = false;
-  isSpeakingTTS = false;
-  turnSubmitting = false;
-  lastLoggedVoiceTurn = "";
-  autoBufferText = "";
-  pttBufferText = "";
-
-  if (window.speechSynthesis) {
-    try { window.speechSynthesis.getVoices(); window.speechSynthesis.cancel(); } catch (e) {}
-  }
-
-  document.getElementById("call-avatar").src = currentChar.avatar || "./avatar-female.png";
-  document.getElementById("call-char-name").textContent = currentChar.name;
-  document.getElementById("call-subtitle").textContent = "";
-  const muteBtn = document.getElementById("call-mute-btn");
-  if (muteBtn) muteBtn.textContent = "🎙️ 麥克風開啟";
-  document.getElementById("call-overlay").style.display = "flex";
-
-  speakCallOpening({ ...currentChar });
-};
-
-document.getElementById("call-mute-btn").onclick = () => {
-  isMuted = !isMuted;
-  document.getElementById("call-mute-btn").textContent = isMuted ? "🔇 已靜音" : "🎙️ 麥克風開啟";
-  if (isMuted) {
-    if (!isHoldingPTT) stopSpeechRecognitionSafe();
-    document.getElementById("call-status").textContent = "🔇 已靜音（仍可按住說話或聽對方講話）";
-  } else if (!isSpeakingTTS && !turnSubmitting && !isHoldingPTT)
+  const col = collection
