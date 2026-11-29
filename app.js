@@ -147,7 +147,10 @@ document.getElementById("new-char-btn").onclick = () => {
   editingCharId = null; document.getElementById("char-modal-title").textContent = "建立新角色";
   setCharAv("./avatar-female.png"); document.getElementById("char-name-input").value = "";
   document.getElementById("char-relation-select").value = "至交好友"; document.getElementById("char-relation-custom").style.display = "none";
-  document.getElementById("char-voice-input").value = "auto"; document.getElementById("char-prompt-input").value = "";
+  document.getElementById("char-voice-input").value = "auto";
+  const vd = document.getElementById("char-voice-director-input");
+  if (vd) vd.value = "";
+  document.getElementById("char-prompt-input").value = "";
   document.getElementById("char-greeting-input").value = ""; document.getElementById("char-modal").classList.add("active");
 };
 
@@ -161,6 +164,8 @@ document.getElementById("edit-char-btn").onclick = () => {
   document.getElementById("char-relation-custom").style.display = isPreset ? "none" : "block";
   document.getElementById("char-relation-custom").value = isPreset ? "" : (currentChar.relation || "");
   document.getElementById("char-voice-input").value = currentChar.voice || "auto";
+  const vd = document.getElementById("char-voice-director-input");
+  if (vd) vd.value = currentChar.voiceDirector || "";
   document.getElementById("char-prompt-input").value = currentChar.prompt || "";
   document.getElementById("char-greeting-input").value = currentChar.greeting || "";
   document.getElementById("char-modal").classList.add("active");
@@ -171,7 +176,17 @@ document.getElementById("save-char-btn").onclick = async () => {
   if (!name || !prompt) return alert("請填寫名稱與人設");
   const sel = document.getElementById("char-relation-select").value;
   const relation = sel === "custom" ? (document.getElementById("char-relation-custom").value.trim() || "好友") : sel;
-  const data = { name, avatar: document.getElementById("char-avatar-input").value, relation, voice: document.getElementById("char-voice-input").value, prompt, greeting: document.getElementById("char-greeting-input").value.trim(), updatedAt: serverTimestamp() };
+  const voiceDirector = document.getElementById("char-voice-director-input")?.value.trim() || "";
+  const data = {
+    name,
+    avatar: document.getElementById("char-avatar-input").value,
+    relation,
+    voice: document.getElementById("char-voice-input").value,
+    voiceDirector,
+    prompt,
+    greeting: document.getElementById("char-greeting-input").value.trim(),
+    updatedAt: serverTimestamp()
+  };
   if (editingCharId) {
     await setDoc(doc(db, "users", currentUser.uid, "characters", editingCharId), data, { merge: true });
     if (currentChar?.id === editingCharId) { currentChar = { ...currentChar, ...data }; selectChar(currentChar); }
@@ -242,7 +257,23 @@ async function selectChar(c) {
 }
 
 function getVoicePreset(charObj) {
-  return VOICES[charObj?.voice] || VOICES.auto;
+  const base = VOICES[charObj?.voice] || VOICES.auto;
+  let pitch = base.pitch ?? 1.0;
+  let rate = base.rate ?? 1.0;
+  const dir = (charObj?.voiceDirector || "").trim();
+
+  if (dir) {
+    if (/語速慢|慢一點|緩慢|慵懶|沉穩/.test(dir)) rate -= 0.08;
+    if (/語速快|快一點|急促|俐落|活潑/.test(dir)) rate += 0.08;
+    if (/低沉|低音|磁性|沙啞|偏低/.test(dir)) pitch -= 0.08;
+    if (/高音|偏高|清亮|甜美|撒嬌/.test(dir)) pitch += 0.08;
+  }
+
+  return {
+    ...base,
+    pitch: Math.min(2.0, Math.max(0.5, pitch)),
+    rate: Math.min(1.6, Math.max(0.65, rate))
+  };
 }
 
 function pickChineseVoice(genderPref = "auto") {
@@ -266,7 +297,6 @@ function pickChineseVoice(genderPref = "auto") {
   return candidates[0];
 }
 
-// 解析角色回覆：拆分為「想法（對話框上）」、「對話（對話框內）」、「動作（對話框下）」
 function parseModelSegments(rawText) {
   const thoughts = [];
   const actions = [];
@@ -274,7 +304,6 @@ function parseModelSegments(rawText) {
 
   let working = (rawText || "").trim();
 
-  // 1. 擷取想法標記： 【想法:...】、【心想:...】、[想法:...]、[心想:...]、（心想:...）、(心想:...)
   const thoughtRegex = /(?:【\s*(?:想法|心想|內心想法)\s*[:：]\s*([^】]+)】|\[\s*(?:想法|心想|內心想法)\s*[:：]\s*([^\]]+)\]|[（(]\s*(?:想法|心想|內心想法)\s*[:：]\s*([^）)]+)[）)])/g;
   working = working.replace(thoughtRegex, (_, a, b, c) => {
     const t = (a || b || c || "").trim();
@@ -282,7 +311,6 @@ function parseModelSegments(rawText) {
     return "\n";
   });
 
-  // 2. 逐行／逐段拆解 *動作* 與一般台詞
   const lines = working.split(/\n+/).map(s => s.trim()).filter(Boolean);
   for (const line of lines) {
     const tokenRegex = /(\*[^*]+\*)/g;
@@ -347,8 +375,8 @@ function toggleChatReadAloud(text, charObj, btnEl) {
   } else {
     utter.lang = "zh-TW";
   }
-  utter.pitch = Math.min(2.0, Math.max(0.5, preset.pitch ?? 1.0));
-  utter.rate = Math.min(1.6, Math.max(0.65, preset.rate ?? 1.0));
+  utter.pitch = preset.pitch;
+  utter.rate = preset.rate;
   utter.volume = 1.0;
 
   activeReadBtn = btnEl;
@@ -415,7 +443,6 @@ function addMsgUI(role, text, senderName = "", senderAvatar = "", opts = {}) {
       stack.appendChild(b);
     }
   } else {
-    // 角色訊息：想法在對話框上方、純對話在對話框內、動作在對話框下方
     const { thoughts, speeches, actions } = parseModelSegments(text);
 
     if (thoughts.length) {
@@ -470,12 +497,15 @@ function buildCharSystemPrompt(c, isVoiceCall = false) {
   const voiceRule = (!c.voice || c.voice === "auto")
     ? "嚴格還原該現實明星、電視劇、動漫或小說人物在原作中的真實聲線質感、說話節奏、常用語氣詞、稱謂與習慣口癖，絕不套用罐頭式客服或 AI 腔調。"
     : `聲線氣質設定為「${v.label}（${v.style}）」，同時保留角色本身的性格底色與口癖。`;
+  const directorRule = c.voiceDirector
+    ? `\n聲線導演指令（腔調、語速與情緒細節）：${c.voiceDirector}`
+    : "";
   const callRule = isVoiceCall
     ? "\n3. 目前處於『語音通話』狀態：請使用自然、像真人講電話的口語，不要使用*星號*動作描寫、想法標記或表情符號，控制在 1~2 句簡短自然的回覆。"
     : "\n3. 若有內心想法請寫【想法：...】，若有動作神態請用*星號*包起，實際說出口的台詞單獨寫一行，保持簡潔自然。";
   return `你正在進行深度角色扮演：名字「${c.name}」、與對方關係「${c.relation || "至交好友"}」、背景與設定「${c.prompt}」。
 核心規範：
-1. ${voiceRule}，高度還原人物靈魂與情緒反應，絕不 OOC。
+1. ${voiceRule}，高度還原人物靈魂與情緒反應，絕不 OOC。${directorRule}
 2. 禁止長篇大論或小作文，像真人用通訊軟體／電話聊天每次僅 1~3 句。${callRule}`;
 }
 
@@ -644,8 +674,8 @@ function speakCall(text) {
     utter.lang = "zh-TW";
   }
 
-  utter.pitch = Math.min(2.0, Math.max(0.5, preset.pitch ?? 1.0));
-  utter.rate = Math.min(1.6, Math.max(0.65, preset.rate ?? 1.0));
+  utter.pitch = preset.pitch;
+  utter.rate = preset.rate;
   utter.volume = 1.0;
 
   utter.onend = onDone;
@@ -696,4 +726,179 @@ async function sendCallUtterance(userText) {
     lastLoggedVoiceTurn = "";
     turnSubmitting = false;
     speakCall(reply);
-  } catch
+  } catch (err) {
+    lastLoggedVoiceTurn = "";
+    turnSubmitting = false;
+    if (!isCalling) return;
+    document.getElementById("call-status").textContent = "⚠️ 連線失敗，請再說一次";
+    document.getElementById("call-subtitle").textContent = err.message;
+    setTimeout(() => {
+      if (isCalling && !isMuted && !isHoldingPTT && !isSpeakingTTS) startAutoListen();
+    }, 2000);
+  }
+}
+
+function createRecognizer(mode) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    alert("此瀏覽器不支援語音辨識，請使用 Chrome 或 Safari");
+    return null;
+  }
+  const r = new SR();
+  r.lang = "zh-TW";
+  r.continuous = true;
+  r.interimResults = true;
+
+  let latestTranscript = "";
+
+  r.onresult = (e) => {
+    if (!isCalling || isSpeakingTTS || turnSubmitting) return;
+    let finalStr = "", interimStr = "";
+    for (let i = 0; i < e.results.length; i++) {
+      const t = e.results[i][0]?.transcript || "";
+      if (e.results[i].isFinal) finalStr += t;
+      else interimStr += t;
+    }
+    latestTranscript = (finalStr + interimStr).trim();
+    if (!latestTranscript) return;
+
+    if (mode === "ptt") {
+      pttBufferText = latestTranscript;
+      document.getElementById("call-status").textContent = "🎙️ 按住說話中...（放開送出）";
+      document.getElementById("call-subtitle").textContent = "🎙️ " + pttBufferText;
+    } else {
+      autoBufferText = latestTranscript;
+      document.getElementById("call-status").textContent = "🎙️ 正在聆聽...（停頓約 2.5 秒自動送出）";
+      document.getElementById("call-subtitle").textContent = "🎙️ " + autoBufferText;
+      if (pauseTimer) clearTimeout(pauseTimer);
+      pauseTimer = setTimeout(() => {
+        if (autoBufferText.trim() && !isHoldingPTT && !turnSubmitting) {
+          sendCallUtterance(autoBufferText);
+        }
+      }, 2500);
+    }
+  };
+
+  r.onerror = (ev) => {
+    if (!isCalling || turnSubmitting || isSpeakingTTS) return;
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+      document.getElementById("call-status").textContent = "⚠️ 請允許麥克風權限";
+      return;
+    }
+    if (mode === "auto" && !isMuted && !isHoldingPTT) {
+      setTimeout(() => {
+        if (isCalling && !isMuted && !isHoldingPTT && !isSpeakingTTS && !turnSubmitting) startAutoListen();
+      }, 700);
+    }
+  };
+
+  r.onend = () => {
+    if (!isCalling || turnSubmitting || isSpeakingTTS) return;
+    if (mode === "auto") {
+      if (autoBufferText.trim() && !isHoldingPTT) {
+        sendCallUtterance(autoBufferText);
+      } else if (!isMuted && !isHoldingPTT) {
+        setTimeout(() => {
+          if (isCalling && !isMuted && !isHoldingPTT && !isSpeakingTTS && !turnSubmitting) startAutoListen();
+        }, 350);
+      }
+    } else if (mode === "ptt" && isHoldingPTT) {
+      setTimeout(() => {
+        if (isCalling && isHoldingPTT && !turnSubmitting) {
+          try { r.start(); } catch (e) {}
+        }
+      }, 200);
+    }
+  };
+
+  return r;
+}
+
+function startAutoListen() {
+  if (!isCalling || isMuted || isHoldingPTT || isSpeakingTTS || turnSubmitting) return;
+  stopSpeechRecognitionSafe();
+  autoBufferText = "";
+  recog = createRecognizer("auto");
+  if (!recog) return;
+  document.getElementById("call-status").textContent = "🎙️ 正在聆聽...（停頓約 2.5 秒自動送出）";
+  try {
+    recog.start();
+  } catch (e) {}
+}
+
+function startPushToTalk() {
+  if (!isCalling || isSpeakingTTS || turnSubmitting) return;
+  isHoldingPTT = true;
+  pttBufferText = "";
+  stopSpeechRecognitionSafe();
+  recog = createRecognizer("ptt");
+  if (!recog) { isHoldingPTT = false; return; }
+  document.getElementById("call-status").textContent = "🎙️ 按住說話中...（放開送出）";
+  document.getElementById("call-subtitle").textContent = "🎙️ 請開始說話...";
+  try {
+    recog.start();
+  } catch (e) {}
+}
+
+function endPushToTalk() {
+  if (!isHoldingPTT) return;
+  isHoldingPTT = false;
+  const spoken = pttBufferText.trim();
+  stopSpeechRecognitionSafe();
+
+  if (spoken && isCalling && !turnSubmitting) {
+    sendCallUtterance(spoken);
+  } else if (isCalling && !turnSubmitting && !isSpeakingTTS) {
+    if (!isMuted) startAutoListen();
+    else document.getElementById("call-status").textContent = "🔇 已靜音（可再次按住說話）";
+  }
+}
+
+async function speakCallOpening(targetChar) {
+  if (!isCalling || !targetChar) return;
+  document.getElementById("call-status").textContent = "📞 電話接通中...";
+  try {
+    const openPrompt = [...chatHistory, { role: "user", parts: [{ text: "（系統：語音通話剛接通，請用符合人設的口吻先自然打聲招呼，1~2句即可）" }] }];
+    const opening = await callGemini(buildCharSystemPrompt(targetChar, true), openPrompt);
+    if (!isCalling) return;
+    await saveCallMessageToChat(targetChar.id, "model", opening, targetChar);
+    loadChars();
+    speakCall(opening);
+  } catch (e) {
+    if (isCalling && !isMuted) startAutoListen();
+  }
+}
+
+document.getElementById("call-btn").onclick = () => {
+  if (!currentChar || currentChar.isGroup) return;
+  stopChatReadAloud();
+  isCalling = true;
+  isMuted = false;
+  isHoldingPTT = false;
+  isSpeakingTTS = false;
+  turnSubmitting = false;
+  lastLoggedVoiceTurn = "";
+  autoBufferText = "";
+  pttBufferText = "";
+
+  if (window.speechSynthesis) {
+    try { window.speechSynthesis.getVoices(); window.speechSynthesis.cancel(); } catch (e) {}
+  }
+
+  document.getElementById("call-avatar").src = currentChar.avatar || "./avatar-female.png";
+  document.getElementById("call-char-name").textContent = currentChar.name;
+  document.getElementById("call-subtitle").textContent = "";
+  const muteBtn = document.getElementById("call-mute-btn");
+  if (muteBtn) muteBtn.textContent = "🎙️ 麥克風開啟";
+  document.getElementById("call-overlay").style.display = "flex";
+
+  speakCallOpening({ ...currentChar });
+};
+
+document.getElementById("call-mute-btn").onclick = () => {
+  isMuted = !isMuted;
+  document.getElementById("call-mute-btn").textContent = isMuted ? "🔇 已靜音" : "🎙️ 麥克風開啟";
+  if (isMuted) {
+    if (!isHoldingPTT) stopSpeechRecognitionSafe();
+    document.getElementById("call-status").textContent = "🔇 已靜音（仍可按住說話或聽對方講話）";
+  } else if (!isSpeakingTTS && !turnSubmitting && !isHoldingPTT)
