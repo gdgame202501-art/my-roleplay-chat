@@ -178,7 +178,7 @@ btn.disabled = false;
 function addMsgUI(role, text) {
 const box = document.getElementById("messages-container");
 const div = document.createElement("div");
-div.className = msg ${role};
+div.className = "msg " + role;
 const span = document.createElement("div");
 span.textContent = text;
 div.appendChild(span);
@@ -208,7 +208,8 @@ try {
 const res = await fetch(https://googleapis.com" + userApiKey, {
 method: "POST",
 headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ system_instruction: { parts: [{ text: 請完全沉浸在以下角色設定中進行角色扮演對話：\n${currentChar.prompt} }] }, contents: chatHistory })
+body: JSON.stringify({ system_instruction: { parts: [{ text: 請"請完全沉浸在以下角色設定中進行角色扮演對話：\n" + currentChar.prompt
+設定中進行角色扮演對話：\n${currentChar.prompt} }] }, contents: chatHistory })
 });
 const data = await res.json();
 if (data.error) throw new Error(data.error.message);
