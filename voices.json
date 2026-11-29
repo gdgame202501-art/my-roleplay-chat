@@ -1,1 +1,38 @@
-
+[
+  {
+    "id": "preset_hazy_baritone",
+    "label": "霧霾低沉男聲",
+    "pitch": 0.82,
+    "rate": 0.92,
+    "gender": "male",
+    "preferredVoices": ["kuan", "yun", "wei", "male"],
+    "style": "低沉克制、帶點夜色般的安靜感，語速偏慢且有呼吸感"
+  },
+  {
+    "id": "preset_clear_youth",
+    "label": "清朗少年聲線",
+    "pitch": 1.12,
+    "rate": 1.04,
+    "gender": "male",
+    "preferredVoices": ["yun", "kuan", "male"],
+    "style": "乾淨少年感、語氣直接坦率、反應靈活"
+  },
+  {
+    "id": "preset_warm_alto",
+    "label": "溫潤低音女聲",
+    "pitch": 0.95,
+    "rate": 0.94,
+    "gender": "female",
+    "preferredVoices": ["hsiao", "mei", "yu", "female"],
+    "style": "溫柔沉穩、不疾不徐、像深夜電台主持人"
+  },
+  {
+    "id": "preset_bright_girl",
+    "label": "輕快明朗女聲",
+    "pitch": 1.22,
+    "rate": 1.06,
+    "gender": "female",
+    "preferredVoices": ["jia", "ting", "mei", "female"],
+    "style": "清亮自然、語尾微揚、像好友在耳邊聊天"
+  }
+]
