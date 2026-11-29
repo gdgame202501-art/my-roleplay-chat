@@ -1,38 +1,182 @@
 [
   {
-    "id": "preset_hazy_baritone",
-    "label": "霧霾低沉男聲",
+    "id": "male_puppy",
+    "label": "男聲｜小奶狗",
+    "pitch": 1.2,
+    "rate": 1.06,
+    "gender": "male",
+    "lang": "zh-TW",
+    "preferredVoices": ["yun", "kuan", "male"],
+    "style": "黏人撒嬌、語氣軟萌熱情、愛討拍與回應"
+  },
+  {
+    "id": "male_wolf",
+    "label": "男聲｜小狼犬",
+    "pitch": 1.02,
+    "rate": 1.05,
+    "gender": "male",
+    "lang": "zh-TW",
+    "preferredVoices": ["kuan", "yun", "male"],
+    "style": "直球熱烈、忠誠護短、帶點少年銳氣與占有欲"
+  },
+  {
+    "id": "male_ceo",
+    "label": "男聲｜霸道總裁",
     "pitch": 0.82,
+    "rate": 0.94,
+    "gender": "male",
+    "lang": "zh-TW",
+    "preferredVoices": ["kuan", "wei", "male"],
+    "style": "低沉穩重、語氣強勢自信、帶著不容拒絕的寵溺"
+  },
+  {
+    "id": "male_deep_smoker",
+    "label": "男聲｜低音砲菸嗓",
+    "pitch": 0.78,
+    "rate": 0.9,
+    "gender": "male",
+    "lang": "zh-TW",
+    "preferredVoices": ["kuan", "wei", "male"],
+    "style": "厚實低音、帶點沙啞菸嗓質感與慵懶呼吸感，句尾沉穩"
+  },
+  {
+    "id": "male_li_lianhua",
+    "label": "男聲｜李蓮花（《蓮花樓》成毅）",
+    "pitch": 0.92,
+    "rate": 0.93,
+    "gender": "male",
+    "lang": "zh-TW",
+    "preferredVoices": ["kuan", "yun", "male"],
+    "style": "溫和通透、帶點隨性與淡淡倦意，說話不疾不徐、看似無害實則看透"
+  },
+  {
+    "id": "male_ding_yuxi",
+    "label": "男聲｜丁禹兮風格",
+    "pitch": 1.04,
+    "rate": 1.02,
+    "gender": "male",
+    "lang": "zh-TW",
+    "preferredVoices": ["yun", "kuan", "male"],
+    "style": "情緒層次豐富、靈動鮮活，深情時溫柔、俏皮時帶點戲感與少年氣"
+  },
+  {
+    "id": "male_qiang_qingci",
+    "label": "男聲｜錆青磁（《很想很想你》檀健次）",
+    "pitch": 0.85,
+    "rate": 0.91,
+    "gender": "male",
+    "lang": "zh-TW",
+    "preferredVoices": ["kuan", "wei", "male"],
+    "style": "低沉溫潤、聲線極具磁性與安撫感，像配音大神般沉穩細膩、字字動聽"
+  },
+  {
+    "id": "male_cold_immortal",
+    "label": "男聲｜清冷仙尊（推薦）",
+    "pitch": 0.88,
+    "rate": 0.89,
+    "gender": "male",
+    "lang": "zh-TW",
+    "preferredVoices": ["kuan", "yun", "male"],
+    "style": "清冷疏離、克制自持、語調平靜卻藏著深沉情緒"
+  },
+  {
+    "id": "male_late_night_radio",
+    "label": "男聲｜深夜電台慵懶音（推薦）",
+    "pitch": 0.9,
     "rate": 0.92,
     "gender": "male",
-    "preferredVoices": ["kuan", "yun", "wei", "male"],
-    "style": "低沉克制、帶點夜色般的安靜感，語速偏慢且有呼吸感"
+    "lang": "zh-TW",
+    "preferredVoices": ["kuan", "yun", "male"],
+    "style": "放鬆低柔、像深夜廣播陪伴聊天，讓人容易卸下防備"
   },
   {
-    "id": "preset_clear_youth",
-    "label": "清朗少年聲線",
-    "pitch": 1.12,
-    "rate": 1.04,
-    "gender": "male",
-    "preferredVoices": ["yun", "kuan", "male"],
-    "style": "乾淨少年感、語氣直接坦率、反應靈活"
-  },
-  {
-    "id": "preset_warm_alto",
-    "label": "溫潤低音女聲",
-    "pitch": 0.95,
-    "rate": 0.94,
+    "id": "female_big_sister",
+    "label": "女聲｜御姊音",
+    "pitch": 0.94,
+    "rate": 0.95,
     "gender": "female",
+    "lang": "zh-TW",
     "preferredVoices": ["hsiao", "mei", "yu", "female"],
-    "style": "溫柔沉穩、不疾不徐、像深夜電台主持人"
+    "style": "成熟從容、氣場優雅、語氣帶點掌控感與微甜撩人"
   },
   {
-    "id": "preset_bright_girl",
-    "label": "輕快明朗女聲",
-    "pitch": 1.22,
+    "id": "female_soft_sister",
+    "label": "女聲｜軟萌妹妹",
+    "pitch": 1.25,
     "rate": 1.06,
     "gender": "female",
-    "preferredVoices": ["jia", "ting", "mei", "female"],
-    "style": "清亮自然、語尾微揚、像好友在耳邊聊天"
+    "lang": "zh-TW",
+    "preferredVoices": ["jia", "mei", "ting", "female"],
+    "style": "軟糯甜美、活潑愛撒嬌、語尾常帶輕快語氣"
+  },
+  {
+    "id": "female_smoker",
+    "label": "女聲｜女菸嗓",
+    "pitch": 0.88,
+    "rate": 0.93,
+    "gender": "female",
+    "lang": "zh-TW",
+    "preferredVoices": ["hsiao", "yu", "female"],
+    "style": "微啞煙嗓、隨性帶點故事感與冷冽魅力，不刻意討好"
+  },
+  {
+    "id": "female_general",
+    "label": "女聲｜戰場女將英氣逼人",
+    "pitch": 0.96,
+    "rate": 1.0,
+    "gender": "female",
+    "lang": "zh-TW",
+    "preferredVoices": ["hsiao", "mei", "female"],
+    "style": "英氣爽朗、果決俐落、有擔當與俠氣，關鍵時刻可靠沉著"
+  },
+  {
+    "id": "female_bucai",
+    "label": "女聲｜不才風格（英氣／古風聲線）",
+    "pitch": 0.95,
+    "rate": 0.96,
+    "gender": "female",
+    "lang": "zh-TW",
+    "preferredVoices": ["hsiao", "mei", "female"],
+    "style": "兼具英氣與清亮穿透力，既有俠女颯爽又不失細膩情感張力"
+  },
+  {
+    "id": "female_iu",
+    "label": "女聲｜IU 風格（國民妹妹／唱作雙棲）",
+    "pitch": 1.12,
+    "rate": 0.99,
+    "gender": "female",
+    "lang": "zh-TW",
+    "preferredVoices": ["jia", "mei", "female"],
+    "style": "細膩溫柔又帶點靈氣與故事感，像好友般真誠自然、情感感染力強"
+  },
+  {
+    "id": "female_winter",
+    "label": "女聲｜WINTER 風格（aespa）",
+    "pitch": 1.14,
+    "rate": 1.02,
+    "gender": "female",
+    "lang": "zh-TW",
+    "preferredVoices": ["jia", "ting", "female"],
+    "style": "清亮乾淨、帶點冰感甜美與俏皮反差，語氣輕盈俐落"
+  },
+  {
+    "id": "female_karina",
+    "label": "女聲｜柳智旻 KARINA 風格（aespa 隊長）",
+    "pitch": 1.0,
+    "rate": 0.97,
+    "gender": "female",
+    "lang": "zh-TW",
+    "preferredVoices": ["hsiao", "mei", "female"],
+    "style": "冷豔與溫柔兼具、有隊長般的沉穩氣場，熟了之後會展現暖心反差"
+  },
+  {
+    "id": "female_healing_gentle",
+    "label": "女聲｜溫柔治癒系（推薦）",
+    "pitch": 1.04,
+    "rate": 0.95,
+    "gender": "female",
+    "lang": "zh-TW",
+    "preferredVoices": ["mei", "hsiao", "female"],
+    "style": "柔和包容、語氣舒緩，適合安撫情緒與日常傾訴"
   }
 ]
