@@ -1,24 +1,29 @@
-import { initializeApp } from "gstatic.com";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "gstatic.com";
-import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp } from "gstatic.com";
+import { initializeApp } from "https://gstatic.com";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com";
+import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp } from "https://gstatic.com";
+
 const firebaseConfig = {
-apiKey: "AIzaSyDV4F2CV4Zf-2BnlI4UJ1yFAaxI4kynWzA",
-authDomain: "firebaseapp.com",
-projectId: "my-roleplay-chat",
-storageBucket: "my-roleplay-chat.firebasestorage.app",
-messagingSenderId: "389498044106",
-appId: "1:389498044106:web:6ac2664c2b3dd24e8a7e33"
+  apiKey: "AIzaSyDV4F2CV4Zf-2BnlI4UJ1yFAaxI4kynWzA",
+  authDomain: "://firebaseapp.com",
+  projectId: "my-roleplay-chat",
+  storageBucket: "my-roleplay-chat.firebasestorage.app",
+  messagingSenderId: "389498044106",
+  appId: "1:389498044106:web:6ac2664c2b3dd24e8a7e33"
 };
+
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+
 let currentUser = null;
 let userApiKey = "";
 let currentChar = null;
 let chatHistory = [];
 let currentAudio = null;
-const toEmail = (u) => u.trim().includes("@") ? u.trim().toLowerCase() : ${u.trim().toLowerCase()}@myroleplaychat.com;
+
+const toEmail = (u) => u.trim().includes("@") ? u.trim().toLowerCase() : u.trim().toLowerCase() + "@myroleplaychat.com";
 const showErr = (m) => { document.getElementById("auth-error").textContent = m; alert(m); };
+
 document.getElementById("login-btn").onclick = async () => {
 const u = document.getElementById("username-input").value;
 const p = document.getElementById("password-input").value;
@@ -138,7 +143,8 @@ btn.disabled = true;
 try {
 const voiceName = currentChar?.voice || "Charon";
 const styleGuide = currentChar?.voiceStyle ? 請嚴格模仿以下聲線與說話神韻：「${currentChar.voiceStyle}」。 : "請以電視劇專業配音員的口吻，充滿感情與自然停頓。";
-const dramaPrompt = ${styleGuide}請用繁體中文演繹以下台詞（括號或星號內的動作描寫請轉化為語氣情緒，絕對不要念出星號或括號）：\n${text};
+const genderHint = ["Charon", "Puck", "Fenrir"].includes(voiceName) ? "【重要：你現在是男性角色，請務必使用低沉、有磁性的成年男性嗓音說話】" : "【重要：你現在是女性角色，請使用溫柔細膩的女性嗓音說話】";
+const dramaPrompt = ${genderHint}${styleGuide}請以電視劇演員的專業情感與自然停頓演繹以下台詞（括號或星號內的動作請轉化為語氣情緒，不要念出符號）：\n${text};
 const res = await fetch(https://googleapis.com{userApiKey}, {
 method: "POST",
 headers: { "Content-Type": "application/json" },
