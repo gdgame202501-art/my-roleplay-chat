@@ -16,16 +16,41 @@ const PROXY = P + "gemini-proxy.gdgame202501.workers" + ".dev/";
 const auth = getAuth(app), db = getFirestore(app);
 
 const BUILTIN_VOICES = {
-  recorded_sample: { label: "收錄聲線特徵", pitch: 1.0, rate: 1.0, gender: "auto", preferredVoices: [], style: "依使用者錄音樣本分析出的語速、音高與語調風格" },
-  auto: { label: "自動還原原作聲線", pitch: 1.0, rate: 1.0, gender: "auto", preferredVoices: [], style: "完全還原該明星、影視或小說人物原本真實的聲線質感、口癖與說話語調" },
-  puppy: { label: "黏人小奶狗", pitch: 1.22, rate: 1.08, gender: "male", preferredVoices: ["yun", "kuan", "male"], style: "撒嬌黏人、語氣軟萌熱情" },
-  wolf: { label: "年下狼犬系", pitch: 1.02, rate: 1.06, gender: "male", preferredVoices: ["kuan", "yun", "male"], style: "直球熱烈、忠誠護短、帶點占有欲" },
-  ceo: { label: "低沉霸道總裁", pitch: 0.78, rate: 0.92, gender: "male", preferredVoices: ["kuan", "wei", "male"], style: "冷靜強勢、惜字如金、充滿掌控欲" },
-  cold: { label: "清冷禁慾男神", pitch: 0.88, rate: 0.88, gender: "male", preferredVoices: ["kuan", "yun", "male"], style: "克制疏離、溫潤清冷、暗藏深情" },
-  gentle: { label: "溫柔暖男學長", pitch: 0.98, rate: 0.96, gender: "male", preferredVoices: ["yun", "kuan", "male"], style: "溫潤包容、細心體貼、治癒親切" },
-  tsundere: { label: "傲嬌大小姐", pitch: 1.25, rate: 1.08, gender: "female", preferredVoices: ["jia", "ting", "mei", "female"], style: "嘴硬心軟、傲嬌可愛、愛面子" },
-  sister: { label: "知性溫柔御姐", pitch: 0.94, rate: 0.94, gender: "female", preferredVoices: ["hsiao", "mei", "yu", "female"], style: "成熟從容、優雅撩人、帶點寵溺" },
-  sweet: { label: "元氣活潑甜妹", pitch: 1.28, rate: 1.1, gender: "female", preferredVoices: ["jia", "mei", "ting", "female"], style: "甜美活潑、元氣滿滿、愛撒嬌" }
+  custom_voice: {
+    label: "🎛️ 自訂聲音參數",
+    pitch: 1.0,
+    rate: 1.0,
+    gender: "auto",
+    lang: "zh-TW",
+    preferredVoices: [],
+    style: "依使用者自訂的語調風格說話"
+  },
+  recorded_sample: {
+    label: "🎙️ 收錄聲線特徵",
+    pitch: 1.0,
+    rate: 1.0,
+    gender: "auto",
+    lang: "zh-TW",
+    preferredVoices: [],
+    style: "依使用者錄音樣本分析出的語速、音高與語調風格"
+  },
+  auto: {
+    label: "自動還原原作聲線",
+    pitch: 1.0,
+    rate: 1.0,
+    gender: "auto",
+    lang: "zh-TW",
+    preferredVoices: [],
+    style: "完全還原該明星、影視或小說人物原本真實的聲線質感、口癖與說話語調"
+  },
+  puppy: { label: "黏人小奶狗", pitch: 1.22, rate: 1.08, gender: "male", lang: "zh-TW", preferredVoices: ["yun", "kuan", "male"], style: "撒嬌黏人、語氣軟萌熱情" },
+  wolf: { label: "年下狼犬系", pitch: 1.02, rate: 1.06, gender: "male", lang: "zh-TW", preferredVoices: ["kuan", "yun", "male"], style: "直球熱烈、忠誠護短、帶點占有欲" },
+  ceo: { label: "低沉霸道總裁", pitch: 0.78, rate: 0.92, gender: "male", lang: "zh-TW", preferredVoices: ["kuan", "wei", "male"], style: "冷靜強勢、惜字如金、充滿掌控欲" },
+  cold: { label: "清冷禁慾男神", pitch: 0.88, rate: 0.88, gender: "male", lang: "zh-TW", preferredVoices: ["kuan", "yun", "male"], style: "克制疏離、溫潤清冷、暗藏深情" },
+  gentle: { label: "溫柔暖男學長", pitch: 0.98, rate: 0.96, gender: "male", lang: "zh-TW", preferredVoices: ["yun", "kuan", "male"], style: "溫潤包容、細心體貼、治癒親切" },
+  tsundere: { label: "傲嬌大小姐", pitch: 1.25, rate: 1.08, gender: "female", lang: "zh-TW", preferredVoices: ["jia", "ting", "mei", "female"], style: "嘴硬心軟、傲嬌可愛、愛面子" },
+  sister: { label: "知性溫柔御姐", pitch: 0.94, rate: 0.94, gender: "female", lang: "zh-TW", preferredVoices: ["hsiao", "mei", "yu", "female"], style: "成熟從容、優雅撩人、帶點寵溺" },
+  sweet: { label: "元氣活潑甜妹", pitch: 1.28, rate: 1.1, gender: "female", lang: "zh-TW", preferredVoices: ["jia", "mei", "ting", "female"], style: "甜美活潑、元氣滿滿、愛撒嬌" }
 };
 
 let VOICES = { ...BUILTIN_VOICES };
@@ -45,6 +70,7 @@ async function loadDirectoryVoices() {
         pitch: Number(item.pitch) || 1.0,
         rate: Number(item.rate) || 1.0,
         gender: item.gender || "auto",
+        lang: item.lang || "zh-TW",
         preferredVoices: Array.isArray(item.preferredVoices) ? item.preferredVoices : [],
         style: item.style || item.label
       };
@@ -272,6 +298,50 @@ initUserSendModeToggle();
 applyTheme(userTheme, userCustomColors);
 
 // ==========================================
+// 自訂聲音參數控制
+// ==========================================
+function getCustomVoiceSettingsFromUI() {
+  return {
+    lang: document.getElementById("custom-voice-lang")?.value || "zh-TW",
+    gender: document.getElementById("custom-voice-gender")?.value || "auto",
+    pitch: Number(document.getElementById("custom-voice-pitch")?.value || 1.0),
+    rate: Number(document.getElementById("custom-voice-rate")?.value || 1.0),
+    style: document.getElementById("custom-voice-style")?.value.trim() || ""
+  };
+}
+
+function syncCustomVoiceUI(customVoice = {}) {
+  const langEl = document.getElementById("custom-voice-lang");
+  const genEl = document.getElementById("custom-voice-gender");
+  const pitchEl = document.getElementById("custom-voice-pitch");
+  const rateEl = document.getElementById("custom-voice-rate");
+  const pitchValEl = document.getElementById("custom-voice-pitch-val");
+  const rateValEl = document.getElementById("custom-voice-rate-val");
+  const styleEl = document.getElementById("custom-voice-style");
+
+  const p = Number(customVoice?.pitch ?? 1.0);
+  const r = Number(customVoice?.rate ?? 1.0);
+
+  if (langEl) langEl.value = customVoice?.lang || "zh-TW";
+  if (genEl) genEl.value = customVoice?.gender || "auto";
+  if (pitchEl) pitchEl.value = p.toFixed(2);
+  if (rateEl) rateEl.value = r.toFixed(2);
+  if (pitchValEl) pitchValEl.textContent = p.toFixed(2);
+  if (rateValEl) rateValEl.textContent = r.toFixed(2);
+  if (styleEl) styleEl.value = customVoice?.style || "";
+}
+
+document.getElementById("custom-voice-pitch")?.addEventListener("input", (e) => {
+  const el = document.getElementById("custom-voice-pitch-val");
+  if (el) el.textContent = Number(e.target.value).toFixed(2);
+});
+
+document.getElementById("custom-voice-rate")?.addEventListener("input", (e) => {
+  const el = document.getElementById("custom-voice-rate-val");
+  if (el) el.textContent = Number(e.target.value).toFixed(2);
+});
+
+// ==========================================
 // 錄音收錄聲線樣本（約 1 分鐘上限）與特徵分析
 // ==========================================
 function updateVoiceSampleUI(sample) {
@@ -428,16 +498,30 @@ document.getElementById("test-voice-tts-btn")?.addEventListener("click", () => {
   const tempChar = {
     voice: voiceKey,
     voiceDirector: director,
-    voiceSample: draftVoiceSample
+    voiceSample: draftVoiceSample,
+    customVoice: getCustomVoiceSettingsFromUI()
   };
   const preset = getVoicePreset(tempChar);
   const synth = window.speechSynthesis;
   if (!synth) return alert("此瀏覽器不支援語音朗讀");
   try { synth.cancel(); } catch (e) {}
-  const utter = new SpeechSynthesisUtterance("你好，這是目前設定的聲線與語調測試。");
-  const chosen = pickChineseVoice(preset.gender, preset.preferredVoices);
-  if (chosen) { utter.voice = chosen; utter.lang = chosen.lang || "zh-TW"; }
-  else utter.lang = "zh-TW";
+
+  const sampleLine = preset.lang?.startsWith("ko")
+    ? "안녕하세요, 지금 설정된 목소리와 말투 테스트입니다."
+    : preset.lang?.startsWith("ja")
+      ? "こんにちは、現在の声の高さと話し方のテストです。"
+      : preset.lang?.startsWith("en")
+        ? "Hello, this is a test of the current voice pitch and pace."
+        : "你好，這是目前設定的聲線與語調測試。";
+
+  const utter = new SpeechSynthesisUtterance(sampleLine);
+  const chosen = pickVoiceByLangAndGender(preset.lang, preset.gender, preset.preferredVoices);
+  if (chosen) {
+    utter.voice = chosen;
+    utter.lang = chosen.lang || preset.lang || "zh-TW";
+  } else {
+    utter.lang = preset.lang || "zh-TW";
+  }
   utter.pitch = preset.pitch;
   utter.rate = preset.rate;
   synth.speak(utter);
@@ -580,6 +664,7 @@ document.getElementById("new-char-btn").onclick = () => {
   editingCharId = null;
   draftVoiceSample = null;
   updateVoiceSampleUI(null);
+  syncCustomVoiceUI({ pitch: 1.0, rate: 1.0, gender: "auto", lang: "zh-TW", style: "" });
   document.getElementById("char-modal-title").textContent = "建立新角色";
   setCharAv("./avatar-female.png"); document.getElementById("char-name-input").value = "";
   document.getElementById("char-relation-select").value = "至交好友"; document.getElementById("char-relation-custom").style.display = "none";
@@ -599,6 +684,7 @@ document.getElementById("edit-char-btn").onclick = () => {
   editingCharId = currentChar.id;
   draftVoiceSample = currentChar.voiceSample || null;
   updateVoiceSampleUI(draftVoiceSample);
+  syncCustomVoiceUI(currentChar.customVoice || {});
   document.getElementById("char-modal-title").textContent = "修改角色設定";
   setCharAv(currentChar.avatar || "./avatar-female.png"); document.getElementById("char-name-input").value = currentChar.name;
   const sel = document.getElementById("char-relation-select");
@@ -626,6 +712,7 @@ document.getElementById("save-char-btn").onclick = async () => {
   const voiceDirector = document.getElementById("char-voice-director-input")?.value.trim() || "";
   const colorMode = document.getElementById("char-color-mode")?.value === "custom" ? "custom" : "theme";
   const accentColor = document.getElementById("char-accent-color")?.value || "#7ca3c8";
+  const customVoice = getCustomVoiceSettingsFromUI();
   const data = {
     name,
     avatar: document.getElementById("char-avatar-input").value,
@@ -633,6 +720,7 @@ document.getElementById("save-char-btn").onclick = async () => {
     voice: document.getElementById("char-voice-input").value,
     voiceDirector,
     voiceSample: draftVoiceSample || null,
+    customVoice,
     colorMode,
     accentColor,
     prompt,
@@ -713,9 +801,18 @@ function getVoicePreset(charObj) {
   const base = VOICES[charObj?.voice] || VOICES.auto;
   let pitch = base.pitch ?? 1.0;
   let rate = base.rate ?? 1.0;
+  let gender = base.gender || "auto";
+  let lang = base.lang || "zh-TW";
+  let preferredVoices = base.preferredVoices || [];
   let style = base.style || "";
 
-  if (charObj?.voice === "recorded_sample" && charObj?.voiceSample) {
+  if (charObj?.voice === "custom_voice" && charObj?.customVoice) {
+    pitch = Number(charObj.customVoice.pitch) || pitch;
+    rate = Number(charObj.customVoice.rate) || rate;
+    gender = charObj.customVoice.gender || gender;
+    lang = charObj.customVoice.lang || lang;
+    if (charObj.customVoice.style) style = charObj.customVoice.style;
+  } else if (charObj?.voice === "recorded_sample" && charObj?.voiceSample) {
     pitch = Number(charObj.voiceSample.pitch) || pitch;
     rate = Number(charObj.voiceSample.rate) || rate;
     if (charObj.voiceSample.summary) style = `${style}（${charObj.voiceSample.summary}）`;
@@ -731,19 +828,24 @@ function getVoicePreset(charObj) {
 
   return {
     ...base,
+    lang,
+    gender,
+    preferredVoices,
     style,
     pitch: Math.min(2.0, Math.max(0.5, pitch)),
     rate: Math.min(1.6, Math.max(0.65, rate))
   };
 }
 
-function pickChineseVoice(genderPref = "auto", preferredVoices = []) {
+function pickVoiceByLangAndGender(lang = "zh-TW", genderPref = "auto", preferredVoices = []) {
   const synth = window.speechSynthesis;
   if (!synth) return null;
   const allVoices = synth.getVoices() || [];
-  const zhVoices = allVoices.filter(v => /zh|cmn|yue/i.test(v.lang));
-  const pool = zhVoices.length ? zhVoices : allVoices;
-  if (!pool.length) return null;
+  if (!allVoices.length) return null;
+
+  const prefix = (lang || "zh-TW").split("-")[0];
+  const langMatched = allVoices.filter(v => new RegExp(`^${prefix}`, "i").test(v.lang));
+  const pool = langMatched.length ? langMatched : allVoices;
 
   for (const kw of (preferredVoices || [])) {
     if (!kw) continue;
@@ -751,14 +853,14 @@ function pickChineseVoice(genderPref = "auto", preferredVoices = []) {
     if (hit) return hit;
   }
 
-  const twFirst = pool.filter(v => /zh-TW/i.test(v.lang));
-  const candidates = twFirst.length ? twFirst : pool;
+  const exactLang = pool.filter(v => v.lang.toLowerCase() === (lang || "zh-TW").toLowerCase());
+  const candidates = exactLang.length ? exactLang : pool;
 
   if (genderPref === "female") {
-    const f = candidates.find(v => /mei|jia|hsiao|yu|ting|female|woman|girl|siri/i.test(v.name));
+    const f = candidates.find(v => /mei|jia|hsiao|yu|ting|female|woman|girl|siri|sora|yuna|mina/i.test(v.name));
     if (f) return f;
   } else if (genderPref === "male") {
-    const m = candidates.find(v => /wei|kuan|yun|male|man|boy/i.test(v.name));
+    const m = candidates.find(v => /wei|kuan|yun|male|man|boy|minho|ken/i.test(v.name));
     if (m) return m;
   }
   return candidates[0];
@@ -835,12 +937,12 @@ function toggleChatReadAloud(text, charObj, btnEl) {
 
   const preset = getVoicePreset(charObj || currentChar);
   const utter = new SpeechSynthesisUtterance(clean);
-  const chosenVoice = pickChineseVoice(preset.gender, preset.preferredVoices);
+  const chosenVoice = pickVoiceByLangAndGender(preset.lang, preset.gender, preset.preferredVoices);
   if (chosenVoice) {
     utter.voice = chosenVoice;
-    utter.lang = chosenVoice.lang || "zh-TW";
+    utter.lang = chosenVoice.lang || preset.lang || "zh-TW";
   } else {
-    utter.lang = "zh-TW";
+    utter.lang = preset.lang || "zh-TW";
   }
   utter.pitch = preset.pitch;
   utter.rate = preset.rate;
@@ -1141,12 +1243,12 @@ function speakCall(text) {
 
   const preset = getVoicePreset(currentChar);
   const utter = new SpeechSynthesisUtterance(clean);
-  const chosenVoice = pickChineseVoice(preset.gender, preset.preferredVoices);
+  const chosenVoice = pickVoiceByLangAndGender(preset.lang, preset.gender, preset.preferredVoices);
   if (chosenVoice) {
     utter.voice = chosenVoice;
-    utter.lang = chosenVoice.lang || "zh-TW";
+    utter.lang = chosenVoice.lang || preset.lang || "zh-TW";
   } else {
-    utter.lang = "zh-TW";
+    utter.lang = preset.lang || "zh-TW";
   }
 
   utter.pitch = preset.pitch;
