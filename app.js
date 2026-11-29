@@ -1017,4 +1017,144 @@ function startPushToTalk() {
   pttBufferText = "";
   stopSpeechRecognitionSafe();
   recog = createRecognizer("ptt");
-  if (!recog) {
+  if (!recog) { isHoldingPTT = false; return; }
+  document.getElementById("call-status").textContent = "🎙️ 按住說話中...（放開送出）";
+  document.getElementById("call-subtitle").textContent = "🎙️ 請開始說話...";
+  try {
+    recog.start();
+  } catch (e) {}
+}
+
+function endPushToTalk() {
+  if (!isHoldingPTT) return;
+  isHoldingPTT = false;
+  const spoken = pttBufferText.trim();
+  stopSpeechRecognitionSafe();
+
+  if (spoken && isCalling && !turnSubmitting) {
+    sendCallUtterance(spoken);
+  } else if (isCalling && !turnSubmitting && !isSpeakingTTS) {
+    if (!isMuted) startAutoListen();
+    else document.getElementById("call-status").textContent = "🔇 已靜音（可再次按住說話）";
+  }
+}
+
+async function speakCallOpening(targetChar) {
+  if (!isCalling || !targetChar) return;
+  document.getElementById("call-status").textContent = "📞 電話接通中...";
+  try {
+    const openPrompt = [...chatHistory, { role: "user", parts: [{ text: "（系統：語音通話剛接通，請用符合人設的口吻先自然打聲招呼，1~2句即可）" }] }];
+    const opening = await callGemini(buildCharSystemPrompt(targetChar, true), openPrompt);
+    if (!isCalling) return;
+    await saveCallMessageToChat(targetChar.id, "model", opening, targetChar);
+    loadChars();
+    speakCall(opening);
+  } catch (e) {
+    if (isCalling && !isMuted) startAutoListen();
+  }
+}
+
+document.getElementById("call-btn").onclick = () => {
+  if (!currentChar || currentChar.isGroup) return;
+  stopChatReadAloud();
+  isCalling = true;
+  isMuted = false;
+  isHoldingPTT = false;
+  isSpeakingTTS = false;
+  turnSubmitting = false;
+  lastLoggedVoiceTurn = "";
+  autoBufferText = "";
+  pttBufferText = "";
+
+  if (window.speechSynthesis) {
+    try { window.speechSynthesis.getVoices(); window.speechSynthesis.cancel(); } catch (e) {}
+  }
+
+  document.getElementById("call-avatar").src = currentChar.avatar || "./avatar-female.png";
+  document.getElementById("call-char-name").textContent = currentChar.name;
+  document.getElementById("call-subtitle").textContent = "";
+  const muteBtn = document.getElementById("call-mute-btn");
+  if (muteBtn) muteBtn.textContent = "🎙️ 麥克風開啟";
+  document.getElementById("call-overlay").style.display = "flex";
+
+  speakCallOpening({ ...currentChar });
+};
+
+document.getElementById("call-mute-btn").onclick = () => {
+  isMuted = !isMuted;
+  document.getElementById("call-mute-btn").textContent = isMuted ? "🔇 已靜音" : "🎙️ 麥克風開啟";
+  if (isMuted) {
+    if (!isHoldingPTT) stopSpeechRecognitionSafe();
+    document.getElementById("call-status").textContent = "🔇 已靜音（仍可按住說話或聽對方講話）";
+  } else if (!isSpeakingTTS && !turnSubmitting && !isHoldingPTT) {
+    startAutoListen();
+  }
+};
+
+const pttBtn = document.getElementById("call-ptt-btn");
+if (pttBtn) {
+  pttBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    startPushToTalk();
+  });
+  pttBtn.addEventListener("pointerup", (e) => {
+    e.preventDefault();
+    endPushToTalk();
+  });
+  pttBtn.addEventListener("pointercancel", () => endPushToTalk());
+  pttBtn.addEventListener("pointerleave", () => {
+    if (isHoldingPTT) endPushToTalk();
+  });
+}
+
+document.getElementById("call-hangup-btn").onclick = () => {
+  isCalling = false;
+  isMuted = false;
+  isHoldingPTT = false;
+  isSpeakingTTS = false;
+  turnSubmitting = false;
+  lastLoggedVoiceTurn = "";
+  autoBufferText = "";
+  pttBufferText = "";
+  stopSpeechRecognitionSafe();
+  if (window.speechSynthesis) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  document.getElementById("call-overlay").style.display = "none";
+};
+
+document.getElementById("settings-btn").onclick = () => {
+  setUserAv(userAvatar);
+  syncSettingsThemeInputs();
+  document.getElementById("settings-modal").classList.add("active");
+};
+document.getElementById("cancel-key-btn").onclick = () => {
+  applyTheme(userTheme, userCustomColors);
+  document.getElementById("settings-modal").classList.remove("active");
+};
+document.getElementById("save-key-btn").onclick = async () => {
+  userAvatar = document.getElementById("user-avatar-input").value;
+  userTheme = document.getElementById("theme-preset-select")?.value || "hazy-blue";
+  userCustomColors = {
+    primary: document.getElementById("color-primary")?.value || userCustomColors.primary,
+    bgDark: document.getElementById("color-bg-dark")?.value || userCustomColors.bgDark,
+    userBubble: document.getElementById("color-user-bubble")?.value || userCustomColors.userBubble,
+    modelBubble: document.getElementById("color-model-bubble")?.value || userCustomColors.modelBubble
+  };
+  applyTheme(userTheme, userCustomColors);
+  await setDoc(doc(db, "users", currentUser.uid), { userAvatar, userTheme, userCustomColors }, { merge: true });
+  document.getElementById("settings-modal").classList.remove("active");
+  if (currentChar) selectChar(currentChar);
+};
+
+document.getElementById("clear-chat-btn").onclick = async () => {
+  if (!currentChar || !confirm("確定清空所有對話紀錄？")) return;
+  stopChatReadAloud();
+  const snap = await getDocs(collection(db, "users", currentUser.uid, "characters", currentChar.id, "messages"));
+  for (const d of snap.docs) await deleteDoc(d.ref);
+  document.getElementById("messages-container").innerHTML = ""; chatHistory = [];
+};
+document.getElementById("cancel-char-btn").onclick = () => document.getElementById("char-modal").classList.remove("active");
+document.getElementById("cancel-group-btn").onclick = () => document.getElementById("group-modal").classList.remove("active");
+document.getElementById("open-sidebar-btn").onclick = () => document.getElementById("sidebar").classList.add("open");
+document.getElementById("close-sidebar-btn").onclick = () => document.getElementById("sidebar").classList.remove("open");
