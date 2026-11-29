@@ -145,7 +145,7 @@ const voiceName = currentChar?.voice || "Charon";
 const styleGuide = currentChar?.voiceStyle ? 請嚴格模仿以下聲線與說話神韻：「${currentChar.voiceStyle}」。 : "請以電視劇專業配音員的口吻，充滿感情與自然停頓。";
 const genderHint = ["Charon", "Puck", "Fenrir"].includes(voiceName) ? "【重要：你現在是男性角色，請務必使用低沉、有磁性的成年男性嗓音說話】" : "【重要：你現在是女性角色，請使用溫柔細膩的女性嗓音說話】";
 const dramaPrompt = ${genderHint}${styleGuide}請以電視劇演員的專業情感與自然停頓演繹以下台詞（括號或星號內的動作請轉化為語氣情緒，不要念出符號）：\n${text};
-const res = await fetch(https://googleapis.com{userApiKey}, {
+const res = await fetch(https://googleapis.com + userApiKey, {
 method: "POST",
 headers: { "Content-Type": "application/json" },
 body: JSON.stringify({
@@ -201,7 +201,7 @@ const col = collection(db, "users", currentUser.uid, "characters", currentChar.i
 await addDoc(col, { role: "user", text, createdAt: serverTimestamp() });
 chatHistory.push({ role: "user", parts: [{ text }] });
 try {
-const res = await fetch(https://googleapis.com{userApiKey}, {
+const res = await fetch(https://googleapis.com" + userApiKey, {
 method: "POST",
 headers: { "Content-Type": "application/json" },
 body: JSON.stringify({ system_instruction: { parts: [{ text: 請完全沉浸在以下角色設定中進行角色扮演對話：\n${currentChar.prompt} }] }, contents: chatHistory })
