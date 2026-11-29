@@ -34,9 +34,11 @@
         <h2>聊天列表</h2>
         <button type="button" id="close-sidebar-btn" class="mobile-only">✕</button>
       </div>
+      <div class="sidebar-create-row">
+        <button type="button" id="new-char-btn" class="primary-btn">+ 新增角色</button>
+        <button type="button" id="new-group-btn" class="secondary-btn">👥 建群組</button>
+      </div>
       <div id="char-list" class="char-list"></div>
-      <button type="button" id="new-char-btn" class="primary-btn full-width" style="margin-top:8px;">+ 新增角色</button>
-      <button type="button" id="new-group-btn" class="secondary-btn full-width" style="margin-top:6px;">👥 建立群組</button>
       <div class="sidebar-footer">
         <button type="button" id="settings-btn" class="secondary-btn full-width">👤 頭像與顏色主題</button>
         <button type="button" id="logout-btn" class="danger-btn full-width">登出帳號</button>
@@ -57,7 +59,7 @@
       </header>
 
       <div id="messages-container" class="messages-container">
-        <div class="empty-state">點擊「+ 新增角色」開始你的專屬對話！</div>
+        <div class="empty-state">點擊上方「+ 新增角色」開始你的專屬對話！</div>
       </div>
 
       <form id="chat-form" class="chat-input-area" style="display:none;">
@@ -100,18 +102,30 @@
       </select>
       <input type="text" id="char-relation-custom" placeholder="請輸入自訂關係（例如：師尊、宿敵、合租室友）" style="display:none;margin-top:6px;">
 
-      <label for="char-voice-input">角色聲線與氣質（通話與說話風格）</label>
+      <label for="char-voice-input">角色聲線（含 voices.json 目錄人聲與收錄聲線）</label>
       <select id="char-voice-input" class="form-select">
-        <option value="auto">🎭 依原作／明星／人設自動還原（無需刻意設定）</option>
-        <option value="puppy">🐶 黏人小奶狗（撒嬌軟萌、語調偏高活潑）</option>
-        <option value="wolf">🐺 年下狼犬系（直球熱烈、帶點占有欲）</option>
-        <option value="ceo">👔 低沉霸道總裁（磁性低音、強勢寵溺）</option>
-        <option value="cold">❄️ 清冷禁慾男神（冷靜克制、語速偏慢）</option>
-        <option value="gentle">☀️ 溫柔暖男學長（溫潤包容、治癒親切）</option>
-        <option value="tsundere">🎀 傲嬌大小姐（嘴硬心軟、清脆活潑女聲）</option>
-        <option value="sister">🍷 知性溫柔御姐（從容優雅、低柔成熟女聲）</option>
-        <option value="sweet">🍓 元氣活潑甜妹（甜美軟糯、輕快少女聲）</option>
+        <option value="recorded_sample">🎙️ 使用下方錄音收錄的聲線特徵</option>
+        <option value="auto">🎭 依原作／明星／人設自動還原</option>
+        <option value="puppy">🐶 黏人小奶狗（偏高活潑）</option>
+        <option value="wolf">🐺 年下狼犬系（直球熱烈）</option>
+        <option value="ceo">👔 低沉霸道總裁（低沉穩重）</option>
+        <option value="cold">❄️ 清冷禁慾男神（清冷克制）</option>
+        <option value="gentle">☀️ 溫柔暖男學長（溫潤包容）</option>
+        <option value="tsundere">🎀 傲嬌大小姐（清脆活潑）</option>
+        <option value="sister">🍷 知性溫柔御姐（低柔成熟）</option>
+        <option value="sweet">🍓 元氣活潑甜妹（甜美輕快）</option>
       </select>
+
+      <div class="voice-sample-box">
+        <label style="margin-bottom:0;">🎙️ 聲線樣本收錄（建議錄約 30~60 秒說話片段，分析語速與音調）</label>
+        <div class="voice-sample-controls">
+          <button type="button" id="start-voice-sample-btn" class="primary-btn">開始錄音（最長60秒）</button>
+          <button type="button" id="stop-voice-sample-btn" class="secondary-btn" disabled>停止並分析</button>
+          <button type="button" id="play-voice-sample-btn" class="secondary-btn" disabled>試聽錄音</button>
+          <button type="button" id="test-voice-tts-btn" class="secondary-btn">測試角色朗讀</button>
+        </div>
+        <div id="voice-sample-status" class="voice-sample-status">尚未收錄聲線樣本</div>
+      </div>
 
       <label for="char-voice-director-input">聲線導演指令（腔調、語速與情緒細節）</label>
       <input type="text" id="char-voice-director-input" placeholder="例如：尾音帶點慵懶、語速稍慢、常帶輕笑或口癖">
@@ -125,7 +139,7 @@
         <input type="color" id="char-accent-color" value="#7ca3c8" style="width:48px;height:38px;padding:2px;margin-bottom:0;cursor:pointer;">
       </div>
 
-      <label for="char-prompt-input">角色人設與背景故事（支援自創或指定小說/電視劇人物）</label>
+      <label for="char-prompt-input">角色人設與背景故事</label>
       <textarea id="char-prompt-input" rows="4" placeholder="描述性格、口癖、背景；若輸入小說/劇名與角色名，AI會貼合原作人設..."></textarea>
 
       <label for="char-greeting-input">開場白</label>
@@ -206,9 +220,11 @@
     <img id="call-avatar" src="./avatar-female.png" class="call-avatar" alt="通話頭像">
     <h2 id="call-char-name">角色名稱</h2>
     <p id="call-status" class="call-status">正在連線中...</p>
+    <div id="call-user-transcript" class="call-user-transcript">你說：尚未聽到語音</div>
     <div id="call-subtitle" class="call-subtitle"></div>
     <div class="call-controls">
       <button type="button" id="call-ptt-btn" class="call-ctrl-btn" style="touch-action:none;user-select:none;">🎙️ 按住說話</button>
+      <button type="button" id="call-send-now-btn" class="call-ctrl-btn">📨 立即送出</button>
       <button type="button" id="call-mute-btn" class="call-ctrl-btn">🎙️ 麥克風開啟</button>
       <button type="button" id="call-hangup-btn" class="call-hangup-btn">📴 掛斷</button>
     </div>
@@ -218,7 +234,7 @@
     window.onerror = (msg, src, line) => alert("手機錯誤：" + msg + " (第" + line + "行)");
     window.onunhandledrejection = (e) => alert("載入失敗：" + (e.reason?.message || e.reason));
   </script>
-  <script type="module" src="app.js?v=14"></script>
+  <script type="module" src="app.js?v=15"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js");
