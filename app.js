@@ -69,7 +69,11 @@ snap.forEach((d) => {
 const c = { id: d.id, ...d.data() };
 const div = document.createElement("div");
 div.className = "char-item" + (currentChar?.id === c.id ? " active" : "");
-div.innerHTML = <span class="char-item-title">${c.name}</span>;
+const titleSpan = document.createElement("span");
+titleSpan.className = "char-item-title";
+titleSpan.textContent = c.name;
+div.appendChild(titleSpan);
+
 div.onclick = () => selectChar(c);
 list.appendChild(div);
 });
