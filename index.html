@@ -102,8 +102,9 @@
       </select>
       <input type="text" id="char-relation-custom" placeholder="請輸入自訂關係（例如：師尊、宿敵、合租室友）" style="display:none;margin-top:6px;">
 
-      <label for="char-voice-input">角色聲線（含 voices.json 目錄人聲與收錄聲線）</label>
+      <label for="char-voice-input">角色聲線（含 voices.json 目錄人聲、自訂聲音與收錄聲線）</label>
       <select id="char-voice-input" class="form-select">
+        <option value="custom_voice">🎛️ 自訂聲音參數（語言／音高／語速／語調風格）</option>
         <option value="recorded_sample">🎙️ 使用下方錄音收錄的聲線特徵</option>
         <option value="auto">🎭 依原作／明星／人設自動還原</option>
         <option value="puppy">🐶 黏人小奶狗（偏高活潑）</option>
@@ -115,6 +116,48 @@
         <option value="sister">🍷 知性溫柔御姐（低柔成熟）</option>
         <option value="sweet">🍓 元氣活潑甜妹（甜美輕快）</option>
       </select>
+
+      <div id="custom-voice-builder" class="voice-sample-box">
+        <label style="margin-bottom:6px;">🎛️ 自訂聲音參數</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+          <div>
+            <label for="custom-voice-lang" style="font-size:12px;margin-bottom:3px;">朗讀／通話語言</label>
+            <select id="custom-voice-lang" class="form-select" style="margin-bottom:0;">
+              <option value="zh-TW">繁體中文（zh-TW）</option>
+              <option value="zh-CN">簡體中文（zh-CN）</option>
+              <option value="ko-KR">韓文（ko-KR）</option>
+              <option value="ja-JP">日文（ja-JP）</option>
+              <option value="en-US">英文（en-US）</option>
+            </select>
+          </div>
+          <div>
+            <label for="custom-voice-gender" style="font-size:12px;margin-bottom:3px;">聲線性別傾向</label>
+            <select id="custom-voice-gender" class="form-select" style="margin-bottom:0;">
+              <option value="auto">自動</option>
+              <option value="male">偏男聲</option>
+              <option value="female">偏女聲</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">
+          <div>
+            <label for="custom-voice-pitch" style="font-size:12px;margin-bottom:3px;">
+              音高 Pitch：<span id="custom-voice-pitch-val">1.00</span>
+            </label>
+            <input type="range" id="custom-voice-pitch" min="0.65" max="1.45" step="0.02" value="1.00" style="padding:0;margin-bottom:0;">
+          </div>
+          <div>
+            <label for="custom-voice-rate" style="font-size:12px;margin-bottom:3px;">
+              語速 Rate：<span id="custom-voice-rate-val">1.00</span>
+            </label>
+            <input type="range" id="custom-voice-rate" min="0.70" max="1.35" step="0.02" value="1.00" style="padding:0;margin-bottom:0;">
+          </div>
+        </div>
+
+        <label for="custom-voice-style" style="font-size:12px;margin-bottom:3px;">語調風格描述</label>
+        <input type="text" id="custom-voice-style" placeholder="例如：低沉帶點慵懶、尾音輕柔、語氣克制但有溫度" style="margin-bottom:0;">
+      </div>
 
       <div class="voice-sample-box">
         <label style="margin-bottom:0;">🎙️ 聲線樣本收錄（建議錄約 30~60 秒說話片段，分析語速與音調）</label>
@@ -234,7 +277,7 @@
     window.onerror = (msg, src, line) => alert("手機錯誤：" + msg + " (第" + line + "行)");
     window.onunhandledrejection = (e) => alert("載入失敗：" + (e.reason?.message || e.reason));
   </script>
-  <script type="module" src="app.js?v=15"></script>
+  <script type="module" src="app.js?v=16"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js");
