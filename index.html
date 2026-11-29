@@ -4,70 +4,54 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Roleplay Chat</title>
-  <style>
-    :root {
-      --bg: #f7f9fc;
-      --text-primary: #212529;
-      --text-secondary: #6c757d;
-      --bubble-user: #e1ffc7;
-      --bubble-model: #ffffff;
-      --action-bg: #fff3cd;
-    }
-    body { background: var(--bg); color: var(--text-primary); font-family: Arial,Helvetica,sans-serif; margin:0; }
-    .screen { display:none; padding:1rem; }
-    .screen.active { display:block; }
-    .char-item { padding:0.5rem; cursor:pointer; }
-    .char-item.active { background:#e1ffc7; }
-    .msg { margin:0.5rem 0; padding:0.5rem; border-radius:6px; max-width:70%; }
-    .msg.user { background:var(--bubble-user); align-self:flex-end; }
-    .msg.model { background:var(--bubble-model); align-self:flex-start; }
-    .action-msg { background:var(--action-bg); font-style:italic; }
-    #messages-container, #action-container { display:flex; flex-direction:column; }
-  </style>
+  <!-- 保留您原本的 CSS（請自行確保路徑正確） -->
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<!-- Auth screen -->
-<div id="auth-screen" class="screen active">
-  <h2>登入 / 註冊</h2>
-  <input id="username-input" placeholder="使用者名稱或 Email">
-  <input id="password-input" type="password" placeholder="密碼">
-  <button id="login-btn">登入</button>
-  <button id="register-btn">註冊</button>
-  <p id="auth-error" style="color:red;"></p>
-</div>
+  <!-- ---------- 登入畫面 ---------- -->
+  <section id="auth-screen" class="screen active">
+    <h2>登入 / 註冊</h2>
+    <div id="auth-error" style="color:red;"></div>
+    <input id="username-input" placeholder="使用者名稱或 Email">
+    <input id="password-input" type="password" placeholder="密碼">
+    <button id="login-btn">登入</button>
+    <button id="register-btn">註冊</button>
+  </section>
 
-<!-- Main app screen -->
-<div id="app-screen" class="screen">
-  <header>
-    <button id="open-sidebar-btn">☰ 角色列表</button>
-    <button id="settings-btn">⚙️ 設定</button>
-    <button id="logout-btn">登出</button>
-  </header>
+  <!-- ---------- 主程式畫面 ---------- -->
+  <section id="app-screen" class="screen">
+    <header>
+      <button id="open-sidebar-btn">☰ 角色清單</button>
+      <button id="settings-btn">⚙️ 設定</button>
+      <button id="logout-btn">登出</button>
+    </header>
 
-  <main style="display:flex; height:70vh;">
-    <!-- Sidebar – character list -->
-    <aside id="sidebar" style="width:200px; border-right:1px solid #ccc; overflow-y:auto;">
-      <h3>人物</h3>
-      <div id="char-list"></div>
-      <button id="new-char-btn">新增角色</button>
-    </aside>
+    <div style="display:flex; height:80vh;">
+      <!-- 側邊欄：角色列表 -->
+      <aside id="sidebar" style="width:220px; overflow-y:auto; border-right:1px solid #ccc;">
+        <h3>角色</h3>
+        <div id="char-list"></div>
+        <button id="new-char-btn">新增角色</button>
+      </aside>
 
-    <!-- Chat area -->
-    <section style="flex:1; display:flex; flex-direction:column;">
-      <div id="messages-container" style="flex:1; overflow-y:auto;"></div>
-      <div id="action-container"></div>
-      <form id="chat-form" style="display:flex; gap:0.5rem;">
-        <input id="message-input" placeholder="說點什麼…" style="flex:1;">
-        <button type="submit">送出</button>
-        <input type="file" id="sticker-input" accept="image/*" style="display:none;">
-        <button type="button" id="sticker-send-btn">📎 貼圖</button>
-      </form>
-    </section>
-  </main>
+      <!-- 聊天區 -->
+      <main style="flex:1; display:flex; flex-direction:column;">
+        <div id="messages-container" style="flex:1; overflow-y:auto; padding:0.5rem;"></div>
+        <div id="action-container"></div>
 
-  <!-- Settings modal (API key) -->
-  <div id="settings-modal" class="screen" style="position:fixed; inset:0; background:rgba(0,0,0,0.5);">
+        <form id="chat-form" style="display:flex; gap:0.5rem; padding:0.5rem;">
+          <input id="message-input" placeholder="說點什麼…" style="flex:1;">
+          <button type="submit">送出</button>
+          <input type="file" id="sticker-input" accept="image/*" style="display:none;">
+          <button type="button" id="sticker-send-btn">📎 貼圖</button>
+        </form>
+      </main>
+    </div>
+  </section>
+
+  <!-- ---------- 設定 API Key Modal ---------- -->
+  <div id="settings-modal" class="screen" style="position:fixed; inset:0; background:rgba(0,0,0,0.5); display:none;">
     <div style="background:#fff; padding:1rem; max-width:300px; margin:auto;">
       <h3>設定 Gemini API Key</h3>
       <input id="api-key-input" placeholder="API Key">
@@ -76,21 +60,23 @@
     </div>
   </div>
 
-  <!-- New character modal -->
-  <div id="char-modal" class="screen" style="position:fixed; inset:0; background:rgba(0,0,0,0.5);">
+  <!-- ---------- 新增/編輯角色 Modal ---------- -->
+  <div id="char-modal" class="screen" style="position:fixed; inset:0; background:rgba(0,0,0,0.5); display:none;">
     <div style="background:#fff; padding:1rem; max-width:400px; margin:auto;">
       <h3>新增角色</h3>
       <input id="char-name-input" placeholder="名稱">
-      <input id="char-voice-input" placeholder="聲線 (Charon,Puck,...)">
+      <input id="char-voice-input" placeholder="聲線 (Charon, Puck …)">
       <input id="char-voice-style-input" placeholder="聲線風格說明">
-      <textarea id="char-prompt-input" placeholder="人設 Prompt"></textarea>
-      <input id="char-greeting-input" placeholder="開場白 (可選)">
+      <textarea id="char-prompt-input" placeholder="角色 Prompt"></textarea>
+      <input id="char-greeting-input" placeholder="開場白（可選）">
       <button id="save-char-btn">儲存</button>
       <button id="cancel-char-btn">關閉</button>
     </div>
   </div>
-</div>
 
-<script type="module" src="./app.js"></script>
+  <!-- ---------- 其他彈出視窗（如角色資訊）可自行加在這裡 ---------- -->
+
+  <!-- 引入更新後的 app.js -->
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
