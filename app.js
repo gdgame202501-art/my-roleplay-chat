@@ -205,12 +205,11 @@ const col = collection(db, "users", currentUser.uid, "characters", currentChar.i
 await addDoc(col, { role: "user", text, createdAt: serverTimestamp() });
 chatHistory.push({ role: "user", parts: [{ text }] });
 try {
-const res = await fetch(https://googleapis.com" + userApiKey, {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ system_instruction: { parts: [{ text: 請"請完全沉浸在以下角色設定中進行角色扮演對話：\n" + currentChar.prompt
-設定中進行角色扮演對話：\n${currentChar.prompt} }] }, contents: chatHistory })
-});
+const res = await fetch("https://googleapis.com" + userApiKey, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ system_instruction: { parts: [{ text: "請完全沉浸在以下角色設定中進行角色扮演對話：\n" + currentChar.prompt }] }, contents: chatHistory })
+ });
 const data = await res.json();
 if (data.error) throw new Error(data.error.message);
 const reply = data.candidates[0].content.parts[0].text;
