@@ -721,4 +721,300 @@ document.getElementById("chat-form").onsubmit = async (e) => {
   inp.value = "";
   addMsgUI("user", text, "", "", { msgType: sendMode });
 
-  const col = collection
+  const col = collection(db, "users", currentUser.uid, "characters", targetId, "messages");
+  await addDoc(col, { role: "user", text, msgType: sendMode, createdAt: serverTimestamp() });
+  chatHistory.push({ role: "user", parts: [{ text: formatHistoryEntry({ role: "user", text, msgType: sendMode }) }] });
+  showLoadingPlane();
+
+  try {
+    if (targetChar.isGroup) {
+      const members = allCharsCache.filter(c => !c.isGroup && targetChar.members?.includes(c.id));
+      const info = members.map(m => `- ${m.name}（${m.relation || "好友"}）：${m.prompt}`).join("\n");
+      const raw = await callGemini(`多人LINE群組「${targetChar.name}」。成員：\n${info}\n安排1~3位成員簡短接話（每人1~2句）。嚴格只回傳JSON陣列：[{"name":"成員名字","text":"發言內容"}]`, chatHistory);
+      hideLoadingPlane();
+      const list = JSON.parse(raw.replace(/```json|```/g, "").trim());
+      for (const item of list) {
+        const m = members.find(x => x.name === item.name) || members[0];
+        if (currentChar?.id === targetId) addMsgUI("model", item.text, m.name, m.avatar, { charObj: m });
+        await addDoc(col, { role: "model", text: item.text, senderName: m.name, senderAvatar: m.avatar || "./avatar-female.png", createdAt: serverTimestamp() });
+        chatHistory.push({ role: "model", parts: [{ text: `[${m.name}] ${item.text}` }] });
+      }
+    } else {
+      const reply = await callGemini(buildCharSystemPrompt(targetChar, false), chatHistory);
+      hideLoadingPlane();
+      if (currentChar?.id === targetId) addMsgUI("model", reply, "", "", { charObj: targetChar });
+      await addDoc(col, { role: "model", text: reply, createdAt: serverTimestamp() });
+      chatHistory.push({ role: "model", parts: [{ text: reply }] });
+    }
+    await setDoc(doc(db, "users", currentUser.uid, "characters", targetId), { updatedAt: serverTimestamp() }, { merge: true });
+    loadChars();
+  } catch (err) {
+    hideLoadingPlane();
+    if (currentChar?.id === targetId) addMsgUI("model", "⚠️ 錯誤：" + err.message);
+  } finally { resetAutoChatTimer(); }
+};
+
+function resetAutoChatTimer() {
+  if (autoGreetTimer) clearTimeout(autoGreetTimer);
+  if (!currentUser || !currentChar || currentChar.isGroup) return;
+  autoGreetTimer = setTimeout(() => triggerProactive("idle"), 90000);
+}
+
+async function triggerProactive(mode) {
+  if (!currentUser || !currentChar || currentChar.isGroup) return;
+  const targetId = currentChar.id, targetChar = { ...currentChar };
+  const t = new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" });
+  const hint = mode === "return" ? `（系統：對方剛上線，現在${t}，主動自然問候1~2句）` : `（系統：對方已一陣子沒回你，現在${t}，符合人設主動搭話1~2句）`;
+  try {
+    const reply = await callGemini(buildCharSystemPrompt(targetChar, false), [...chatHistory, { role: "user", parts: [{ text: hint }] }]);
+    if (!reply || currentChar?.id !== targetId) return;
+    addMsgUI("model", reply, "", "", { charObj: targetChar });
+    await addDoc(collection(db, "users", currentUser.uid, "characters", targetId, "messages"), { role: "model", text: reply, createdAt: serverTimestamp() });
+    chatHistory.push({ role: "model", parts: [{ text: reply }] });
+    await setDoc(doc(db, "users", currentUser.uid, "characters", targetId), { updatedAt: serverTimestamp() }, { merge: true });
+    loadChars();
+  } catch (e) {}
+}
+
+let isCalling = false;
+let isMuted = false;
+let isHoldingPTT = false;
+let isSpeakingTTS = false;
+let recog = null;
+let pauseTimer = null;
+let pttBufferText = "";
+let autoBufferText = "";
+let turnSubmitting = false;
+let lastLoggedVoiceTurn = "";
+
+async function saveCallMessageToChat(targetId, role, text, charObj) {
+  const cleanText = (text || "").trim();
+  if (!cleanText || !currentUser || !targetId) return;
+  if (currentChar?.id === targetId) {
+    addMsgUI(role, cleanText, "", "", { isCall: true, msgType: "speech", charObj });
+  }
+  const col = collection(db, "users", currentUser.uid, "characters", targetId, "messages");
+  await addDoc(col, { role, text: cleanText, msgType: "speech", isCall: true, createdAt: serverTimestamp() });
+  chatHistory.push({ role, parts: [{ text: `（語音通話）${cleanText}` }] });
+  await setDoc(doc(db, "users", currentUser.uid, "characters", targetId), { updatedAt: serverTimestamp() }, { merge: true });
+}
+
+function stopSpeechRecognitionSafe() {
+  if (pauseTimer) { clearTimeout(pauseTimer); pauseTimer = null; }
+  if (recog) {
+    try { recog.onresult = null; recog.onerror = null; recog.onend = null; recog.stop(); } catch (e) {}
+    recog = null;
+  }
+}
+
+function speakCall(text) {
+  if (!isCalling) return;
+  const clean = cleanTextForSpeech(text);
+  if (!clean) {
+    if (!isMuted && !isHoldingPTT) startAutoListen();
+    return;
+  }
+
+  stopChatReadAloud();
+  stopSpeechRecognitionSafe();
+  isSpeakingTTS = true;
+
+  document.getElementById("call-status").textContent = "🔊 對方說話中...";
+  document.getElementById("call-subtitle").textContent = clean;
+
+  const synth = window.speechSynthesis;
+  if (!synth) {
+    isSpeakingTTS = false;
+    if (!isMuted && !isHoldingPTT) startAutoListen();
+    return;
+  }
+
+  let finished = false;
+  let safetyTimer = null;
+
+  const onDone = () => {
+    if (finished) return;
+    finished = true;
+    if (safetyTimer) { clearTimeout(safetyTimer); safetyTimer = null; }
+    isSpeakingTTS = false;
+    if (!isCalling) return;
+    if (isHoldingPTT) {
+      document.getElementById("call-status").textContent = "🎙️ 按住說話中...";
+    } else if (!isMuted) {
+      startAutoListen();
+    } else {
+      document.getElementById("call-status").textContent = "🔇 已靜音（可按住說話或解除靜音）";
+    }
+  };
+
+  try { synth.cancel(); } catch (e) {}
+
+  const preset = getVoicePreset(currentChar);
+  const utter = new SpeechSynthesisUtterance(clean);
+  const chosenVoice = pickChineseVoice(preset.gender);
+  if (chosenVoice) {
+    utter.voice = chosenVoice;
+    utter.lang = chosenVoice.lang || "zh-TW";
+  } else {
+    utter.lang = "zh-TW";
+  }
+
+  utter.pitch = preset.pitch;
+  utter.rate = preset.rate;
+  utter.volume = 1.0;
+
+  utter.onend = onDone;
+  utter.onerror = onDone;
+
+  const estMs = Math.min(25000, Math.max(4500, clean.length * 320 + 2500));
+  safetyTimer = setTimeout(onDone, estMs);
+
+  try {
+    synth.speak(utter);
+  } catch (err) {
+    onDone();
+  }
+}
+
+async function sendCallUtterance(userText) {
+  const said = (userText || "").trim();
+  if (!said || !isCalling || !currentChar || turnSubmitting) return;
+
+  const turnSig = `${currentChar.id}:${said}`;
+  if (lastLoggedVoiceTurn === turnSig) {
+    autoBufferText = "";
+    pttBufferText = "";
+    return;
+  }
+
+  turnSubmitting = true;
+  lastLoggedVoiceTurn = turnSig;
+  autoBufferText = "";
+  pttBufferText = "";
+  stopSpeechRecognitionSafe();
+
+  const targetId = currentChar.id;
+  const targetChar = { ...currentChar };
+
+  document.getElementById("call-status").textContent = "💭 對方思考中...";
+  document.getElementById("call-subtitle").textContent = "你：" + said;
+
+  try {
+    await saveCallMessageToChat(targetId, "user", said, targetChar);
+
+    const reply = await callGemini(buildCharSystemPrompt(targetChar, true), chatHistory);
+    if (!isCalling) return;
+
+    await saveCallMessageToChat(targetId, "model", reply, targetChar);
+    loadChars();
+
+    lastLoggedVoiceTurn = "";
+    turnSubmitting = false;
+    speakCall(reply);
+  } catch (err) {
+    lastLoggedVoiceTurn = "";
+    turnSubmitting = false;
+    if (!isCalling) return;
+    document.getElementById("call-status").textContent = "⚠️ 連線失敗，請再說一次";
+    document.getElementById("call-subtitle").textContent = err.message;
+    setTimeout(() => {
+      if (isCalling && !isMuted && !isHoldingPTT && !isSpeakingTTS) startAutoListen();
+    }, 2000);
+  }
+}
+
+function createRecognizer(mode) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    alert("此瀏覽器不支援語音辨識，請使用 Chrome 或 Safari");
+    return null;
+  }
+  const r = new SR();
+  r.lang = "zh-TW";
+  r.continuous = true;
+  r.interimResults = true;
+
+  let latestTranscript = "";
+
+  r.onresult = (e) => {
+    if (!isCalling || isSpeakingTTS || turnSubmitting) return;
+    let finalStr = "", interimStr = "";
+    for (let i = 0; i < e.results.length; i++) {
+      const t = e.results[i][0]?.transcript || "";
+      if (e.results[i].isFinal) finalStr += t;
+      else interimStr += t;
+    }
+    latestTranscript = (finalStr + interimStr).trim();
+    if (!latestTranscript) return;
+
+    if (mode === "ptt") {
+      pttBufferText = latestTranscript;
+      document.getElementById("call-status").textContent = "🎙️ 按住說話中...（放開送出）";
+      document.getElementById("call-subtitle").textContent = "🎙️ " + pttBufferText;
+    } else {
+      autoBufferText = latestTranscript;
+      document.getElementById("call-status").textContent = "🎙️ 正在聆聽...（停頓約 2.5 秒自動送出）";
+      document.getElementById("call-subtitle").textContent = "🎙️ " + autoBufferText;
+      if (pauseTimer) clearTimeout(pauseTimer);
+      pauseTimer = setTimeout(() => {
+        if (autoBufferText.trim() && !isHoldingPTT && !turnSubmitting) {
+          sendCallUtterance(autoBufferText);
+        }
+      }, 2500);
+    }
+  };
+
+  r.onerror = (ev) => {
+    if (!isCalling || turnSubmitting || isSpeakingTTS) return;
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+      document.getElementById("call-status").textContent = "⚠️ 請允許麥克風權限";
+      return;
+    }
+    if (mode === "auto" && !isMuted && !isHoldingPTT) {
+      setTimeout(() => {
+        if (isCalling && !isMuted && !isHoldingPTT && !isSpeakingTTS && !turnSubmitting) startAutoListen();
+      }, 700);
+    }
+  };
+
+  r.onend = () => {
+    if (!isCalling || turnSubmitting || isSpeakingTTS) return;
+    if (mode === "auto") {
+      if (autoBufferText.trim() && !isHoldingPTT) {
+        sendCallUtterance(autoBufferText);
+      } else if (!isMuted && !isHoldingPTT) {
+        setTimeout(() => {
+          if (isCalling && !isMuted && !isHoldingPTT && !isSpeakingTTS && !turnSubmitting) startAutoListen();
+        }, 350);
+      }
+    } else if (mode === "ptt" && isHoldingPTT) {
+      setTimeout(() => {
+        if (isCalling && isHoldingPTT && !turnSubmitting) {
+          try { r.start(); } catch (e) {}
+        }
+      }, 200);
+    }
+  };
+
+  return r;
+}
+
+function startAutoListen() {
+  if (!isCalling || isMuted || isHoldingPTT || isSpeakingTTS || turnSubmitting) return;
+  stopSpeechRecognitionSafe();
+  autoBufferText = "";
+  recog = createRecognizer("auto");
+  if (!recog) return;
+  document.getElementById("call-status").textContent = "🎙️ 正在聆聽...（停頓約 2.5 秒自動送出）";
+  try {
+    recog.start();
+  } catch (e) {}
+}
+
+function startPushToTalk() {
+  if (!isCalling || isSpeakingTTS || turnSubmitting) return;
+  isHoldingPTT = true;
+  pttBufferText = "";
+  stopSpeechRecognitionSafe();
+  recog = createRecognizer("ptt");
+  if (!recog) {
