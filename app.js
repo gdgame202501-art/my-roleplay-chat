@@ -17,18 +17,54 @@ const auth = getAuth(app), db = getFirestore(app);
 
 const VOICES = {
   auto: { label: "自動還原原作聲線", pitch: 1.0, rate: 1.0, gender: "auto", style: "完全還原該明星、影視或小說人物原本真實的聲線質感、口癖與說話語調" },
-  puppy: { label: "黏人小奶狗", pitch: 1.25, rate: 1.08, gender: "male", style: "撒嬌黏人、語氣軟萌熱情" },
-  wolf: { label: "年下狼犬系", pitch: 1.05, rate: 1.05, gender: "male", style: "直球熱烈、忠誠護短、帶點占有欲" },
+  puppy: { label: "黏人小奶狗", pitch: 1.22, rate: 1.08, gender: "male", style: "撒嬌黏人、語氣軟萌熱情" },
+  wolf: { label: "年下狼犬系", pitch: 1.02, rate: 1.06, gender: "male", style: "直球熱烈、忠誠護短、帶點占有欲" },
   ceo: { label: "低沉霸道總裁", pitch: 0.78, rate: 0.92, gender: "male", style: "冷靜強勢、惜字如金、充滿掌控欲" },
-  cold: { label: "清冷禁慾男神", pitch: 0.9, rate: 0.88, gender: "male", style: "克制疏離、溫潤清冷、暗藏深情" },
+  cold: { label: "清冷禁慾男神", pitch: 0.88, rate: 0.88, gender: "male", style: "克制疏離、溫潤清冷、暗藏深情" },
   gentle: { label: "溫柔暖男學長", pitch: 0.98, rate: 0.96, gender: "male", style: "溫潤包容、細心體貼、治癒親切" },
-  tsundere: { label: "傲嬌大小姐", pitch: 1.28, rate: 1.08, gender: "female", style: "嘴硬心軟、傲嬌可愛、愛面子" },
-  sister: { label: "知性溫柔御姐", pitch: 0.95, rate: 0.94, gender: "female", style: "成熟從容、優雅撩人、帶點寵溺" },
-  sweet: { label: "元氣活潑甜妹", pitch: 1.32, rate: 1.1, gender: "female", style: "甜美活潑、元氣滿滿、愛撒嬌" }
+  tsundere: { label: "傲嬌大小姐", pitch: 1.25, rate: 1.08, gender: "female", style: "嘴硬心軟、傲嬌可愛、愛面子" },
+  sister: { label: "知性溫柔御姐", pitch: 0.94, rate: 0.94, gender: "female", style: "成熟從容、優雅撩人、帶點寵溺" },
+  sweet: { label: "元氣活潑甜妹", pitch: 1.28, rate: 1.1, gender: "female", style: "甜美活潑、元氣滿滿、愛撒嬌" }
 };
+
+const USER_SEND_MODES = [
+  { key: "speech", label: "💬 對話", short: "對話" },
+  { key: "thought", label: "💭 想法", short: "想法" },
+  { key: "action", label: "🎬 動作", short: "動作" }
+];
 
 let currentUser = null, currentChar = null, editingCharId = null, userAvatar = "./avatar-female.png";
 let chatHistory = [], allCharsCache = [], autoGreetTimer = null;
+let activeReadBtn = null;
+let userSendModeIndex = 0;
+
+function initUserSendModeToggle() {
+  const form = document.getElementById("chat-form");
+  const inp = document.getElementById("message-input");
+  if (!form || !inp || document.getElementById("send-mode-btn")) return;
+
+  const btn = document.createElement("button");
+  btn.id = "send-mode-btn";
+  btn.type = "button";
+  btn.style.cssText = "padding:6px 10px;margin-right:6px;border-radius:10px;border:1px solid rgba(0,0,0,0.18);background:#f5f5f7;font-size:12px;cursor:pointer;white-space:nowrap;";
+
+  const syncModeUI = () => {
+    const m = USER_SEND_MODES[userSendModeIndex];
+    btn.textContent = m.label;
+    if (m.key === "speech") inp.placeholder = "輸入想說的話...";
+    else if (m.key === "thought") inp.placeholder = "輸入你的內心想法...";
+    else inp.placeholder = "輸入你的動作或神態...";
+  };
+
+  btn.onclick = () => {
+    userSendModeIndex = (userSendModeIndex + 1) % USER_SEND_MODES.length;
+    syncModeUI();
+  };
+
+  form.insertBefore(btn, inp);
+  syncModeUI();
+}
+initUserSendModeToggle();
 
 function compressImg(file) {
   return new Promise((res) => {
@@ -58,7 +94,7 @@ document.getElementById("register-btn").onclick = async () => {
   if (!u || !p) return showErr("請輸入帳號與密碼");
   try { await createUserWithEmailAndPassword(auth, toEmail(u), p); } catch (e) { showErr("註冊失敗：" + e.code); }
 };
-document.getElementById("logout-btn").onclick = () => { if (autoGreetTimer) clearTimeout(autoGreetTimer); signOut(auth); };
+document.getElementById("logout-btn").onclick = () => { if (autoGreetTimer) clearTimeout(autoGreetTimer); stopChatReadAloud(); signOut(auth); };
 
 onAuthStateChanged(auth, async (user) => {
   if (user) {
@@ -74,6 +110,7 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById("auth-screen").classList.add("active");
   }
 });
+
 function setCharAv(s) { document.getElementById("char-avatar-preview").src = s; document.getElementById("char-avatar-input").value = s; }
 function setUserAv(s) { document.getElementById("user-avatar-preview").src = s; document.getElementById("user-avatar-input").value = s; }
 
@@ -144,6 +181,7 @@ document.getElementById("save-char-btn").onclick = async () => {
   }
   document.getElementById("char-modal").classList.remove("active"); loadChars();
 };
+
 document.getElementById("new-group-btn").onclick = () => {
   const singles = allCharsCache.filter(c => !c.isGroup);
   if (singles.length < 2) return alert("請先建立至少 2 位單獨角色，才能建立群組！");
@@ -165,7 +203,19 @@ document.getElementById("save-group-btn").onclick = async () => {
   document.getElementById("group-modal").classList.remove("active"); loadChars();
 };
 
+function formatHistoryEntry(m) {
+  const prefixCall = m.isCall ? "（語音通話）" : "";
+  const prefixSender = m.senderName ? `[${m.senderName}] ` : "";
+  if (m.role === "user") {
+    if (m.msgType === "thought") return `${prefixCall}（使用者內心想法：${m.text}）`;
+    if (m.msgType === "action") return `${prefixCall}（使用者動作：*${m.text}*）`;
+    return `${prefixCall}${m.text}`;
+  }
+  return `${prefixCall}${prefixSender}${m.text}`;
+}
+
 async function selectChar(c) {
+  stopChatReadAloud();
   currentChar = c; const targetId = c.id;
   document.getElementById("sidebar").classList.remove("open");
   const hAv = document.getElementById("header-avatar");
@@ -183,28 +233,227 @@ async function selectChar(c) {
   const msgs = []; snap.forEach((d) => msgs.push(d.data()));
   msgs.sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
   msgs.forEach((m) => {
-    chatHistory.push({ role: m.role, parts: [{ text: m.senderName ? `[${m.senderName}] ${m.text}` : m.text }] });
-    addMsgUI(m.role, m.text, m.senderName, m.senderAvatar);
+    chatHistory.push({ role: m.role, parts: [{ text: formatHistoryEntry(m) }] });
+    addMsgUI(m.role, m.text, m.senderName, m.senderAvatar, { isCall: !!m.isCall, msgType: m.msgType || "speech", charObj: c });
   });
   resetAutoChatTimer();
   const lastTime = c.updatedAt?.toMillis?.() || 0;
   if (!c.isGroup && lastTime > 0 && Date.now() - lastTime > 30 * 60 * 1000) triggerProactive("return");
 }
-function addMsgUI(role, text, senderName = "", senderAvatar = "") {
+
+function getVoicePreset(charObj) {
+  return VOICES[charObj?.voice] || VOICES.auto;
+}
+
+function pickChineseVoice(genderPref = "auto") {
+  const synth = window.speechSynthesis;
+  if (!synth) return null;
+  const allVoices = synth.getVoices() || [];
+  const zhVoices = allVoices.filter(v => /zh|cmn|yue/i.test(v.lang));
+  const pool = zhVoices.length ? zhVoices : allVoices;
+  if (!pool.length) return null;
+
+  const twFirst = pool.filter(v => /zh-TW/i.test(v.lang));
+  const candidates = twFirst.length ? twFirst : pool;
+
+  if (genderPref === "female") {
+    const f = candidates.find(v => /mei|jia|hsiao|yu|ting|female|woman|girl|siri/i.test(v.name));
+    if (f) return f;
+  } else if (genderPref === "male") {
+    const m = candidates.find(v => /wei|kuan|yun|male|man|boy/i.test(v.name));
+    if (m) return m;
+  }
+  return candidates[0];
+}
+
+// 解析角色回覆：拆分為「想法（對話框上）」、「對話（對話框內）」、「動作（對話框下）」
+function parseModelSegments(rawText) {
+  const thoughts = [];
+  const actions = [];
+  const speeches = [];
+
+  let working = (rawText || "").trim();
+
+  // 1. 擷取想法標記： 【想法:...】、【心想:...】、[想法:...]、[心想:...]、（心想:...）、(心想:...)
+  const thoughtRegex = /(?:【\s*(?:想法|心想|內心想法)\s*[:：]\s*([^】]+)】|\[\s*(?:想法|心想|內心想法)\s*[:：]\s*([^\]]+)\]|[（(]\s*(?:想法|心想|內心想法)\s*[:：]\s*([^）)]+)[）)])/g;
+  working = working.replace(thoughtRegex, (_, a, b, c) => {
+    const t = (a || b || c || "").trim();
+    if (t) thoughts.push(t);
+    return "\n";
+  });
+
+  // 2. 逐行／逐段拆解 *動作* 與一般台詞
+  const lines = working.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  for (const line of lines) {
+    const tokenRegex = /(\*[^*]+\*)/g;
+    const tokens = line.split(tokenRegex).map(s => s.trim()).filter(Boolean);
+    for (const tok of tokens) {
+      if (/^\*[^*]+\*$/.test(tok)) {
+        const act = tok.replace(/^\*|\*$/g, "").trim();
+        if (act) actions.push(act);
+      } else {
+        speeches.push(tok);
+      }
+    }
+  }
+
+  return { thoughts, speeches, actions };
+}
+
+function cleanTextForSpeech(raw) {
+  const { speeches } = parseModelSegments(raw);
+  const base = speeches.length ? speeches.join(" ") : (raw || "");
+  return base
+    .replace(/\*[^*]*\*?/g, "")
+    .replace(/【[^】]*】/g, "")
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/（[^）]*）/g, "")
+    .replace(/\([^)]*\)/g, "")
+    .replace(/[\u{1F300}-\u{1FAFF}]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function stopChatReadAloud() {
+  if (activeReadBtn) {
+    activeReadBtn.textContent = "🔊 朗讀";
+    activeReadBtn.dataset.speaking = "0";
+    activeReadBtn = null;
+  }
+  if (!isCalling && window.speechSynthesis) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+}
+
+function toggleChatReadAloud(text, charObj, btnEl) {
+  const synth = window.speechSynthesis;
+  if (!synth) return alert("此瀏覽器不支援語音朗讀功能");
+
+  if (activeReadBtn === btnEl && btnEl.dataset.speaking === "1") {
+    stopChatReadAloud();
+    return;
+  }
+
+  stopChatReadAloud();
+  const clean = cleanTextForSpeech(text);
+  if (!clean) return;
+
+  const preset = getVoicePreset(charObj || currentChar);
+  const utter = new SpeechSynthesisUtterance(clean);
+  const chosenVoice = pickChineseVoice(preset.gender);
+  if (chosenVoice) {
+    utter.voice = chosenVoice;
+    utter.lang = chosenVoice.lang || "zh-TW";
+  } else {
+    utter.lang = "zh-TW";
+  }
+  utter.pitch = Math.min(2.0, Math.max(0.5, preset.pitch ?? 1.0));
+  utter.rate = Math.min(1.6, Math.max(0.65, preset.rate ?? 1.0));
+  utter.volume = 1.0;
+
+  activeReadBtn = btnEl;
+  btnEl.dataset.speaking = "1";
+  btnEl.textContent = "⏹ 停止";
+
+  let ended = false;
+  const finishRead = () => {
+    if (ended) return;
+    ended = true;
+    if (activeReadBtn === btnEl) {
+      btnEl.textContent = "🔊 朗讀";
+      btnEl.dataset.speaking = "0";
+      activeReadBtn = null;
+    }
+  };
+
+  utter.onend = finishRead;
+  utter.onerror = finishRead;
+  setTimeout(finishRead, Math.min(25000, Math.max(4000, clean.length * 320 + 2500)));
+
+  try {
+    synth.speak(utter);
+  } catch (e) {
+    finishRead();
+  }
+}
+
+function addMsgUI(role, text, senderName = "", senderAvatar = "", opts = {}) {
+  const { isCall = false, msgType = "speech", charObj = null } = opts;
   const box = document.getElementById("messages-container"), row = document.createElement("div");
   row.className = "msg-row " + role;
   const av = document.createElement("img"); av.className = "msg-avatar";
-  av.src = role === "user" ? userAvatar : (senderAvatar || currentChar?.avatar || "./avatar-female.png");
+  av.src = role === "user" ? userAvatar : (senderAvatar || charObj?.avatar || currentChar?.avatar || "./avatar-female.png");
   const stack = document.createElement("div"); stack.className = "msg-stack";
+
   if (role === "model" && senderName) {
     const nm = document.createElement("span"); nm.className = "msg-sender-name"; nm.textContent = senderName; stack.appendChild(nm);
   }
-  const parts = role === "user" ? [text] : text.split(/\n+|(?=\*[^*]+\*)|(?<=\*[^*]+\*)/).map(s => s.trim()).filter(Boolean);
-  (parts.length ? parts : [text]).forEach((seg) => {
-    const b = document.createElement("div"), isAct = role === "model" && /^\*[^*]+\*$/.test(seg);
-    b.className = isAct ? "msg-action" : ("msg " + role); b.textContent = isAct ? seg.replace(/^\*|\*$/g, "") : seg;
-    stack.appendChild(b);
-  });
+  if (isCall) {
+    const tag = document.createElement("span");
+    tag.className = "msg-call-tag";
+    tag.style.cssText = "font-size:11px;opacity:0.75;margin-bottom:2px;display:block;";
+    tag.textContent = role === "user" ? "📞 語音通話（你）" : "📞 語音通話回覆";
+    stack.appendChild(tag);
+  }
+
+  if (role === "user") {
+    if (msgType === "thought") {
+      const th = document.createElement("div");
+      th.className = "msg-thought-bubble";
+      th.style.cssText = "font-size:12.5px;font-style:italic;opacity:0.85;padding:6px 10px;border-radius:10px;background:rgba(0,0,0,0.05);";
+      th.textContent = `💭 想法：${text}`;
+      stack.appendChild(th);
+    } else if (msgType === "action") {
+      const ac = document.createElement("div");
+      ac.className = "msg-action";
+      ac.textContent = `🎬 ${text}`;
+      stack.appendChild(ac);
+    } else {
+      const b = document.createElement("div");
+      b.className = "msg user";
+      b.textContent = text;
+      stack.appendChild(b);
+    }
+  } else {
+    // 角色訊息：想法在對話框上方、純對話在對話框內、動作在對話框下方
+    const { thoughts, speeches, actions } = parseModelSegments(text);
+
+    if (thoughts.length) {
+      const aboveBox = document.createElement("div");
+      aboveBox.className = "msg-above-box";
+      aboveBox.style.cssText = "font-size:12px;opacity:0.82;margin-bottom:4px;padding:4px 8px;border-left:2px solid rgba(120,120,140,0.45);";
+      aboveBox.textContent = `💭 ${thoughts.join(" / ")}`;
+      stack.appendChild(aboveBox);
+    }
+
+    if (speeches.length) {
+      const b = document.createElement("div");
+      b.className = "msg model";
+      b.textContent = speeches.join("\n");
+      stack.appendChild(b);
+    }
+
+    if (actions.length) {
+      const belowBox = document.createElement("div");
+      belowBox.className = "msg-below-box";
+      belowBox.style.cssText = "font-size:12px;opacity:0.82;margin-top:4px;padding:4px 8px;border-left:2px solid rgba(120,120,140,0.35);";
+      belowBox.textContent = `🎬 ${actions.join(" / ")}`;
+      stack.appendChild(belowBox);
+    }
+
+    if (cleanTextForSpeech(text)) {
+      const readBtn = document.createElement("button");
+      readBtn.type = "button";
+      readBtn.className = "msg-read-btn";
+      readBtn.dataset.speaking = "0";
+      readBtn.textContent = "🔊 朗讀";
+      readBtn.style.cssText = "align-self:flex-start;margin-top:4px;padding:2px 8px;font-size:12px;border-radius:12px;border:1px solid rgba(0,0,0,0.15);background:rgba(255,255,255,0.85);cursor:pointer;";
+      const speakerChar = charObj || allCharsCache.find(x => x.name === senderName) || currentChar;
+      readBtn.onclick = () => toggleChatReadAloud(text, speakerChar, readBtn);
+      stack.appendChild(readBtn);
+    }
+  }
+
   row.appendChild(av); row.appendChild(stack); box.appendChild(row); box.scrollTop = box.scrollHeight;
 }
 
@@ -216,34 +465,49 @@ function showLoadingPlane() {
 }
 function hideLoadingPlane() { const el = document.getElementById("loading-plane-indicator"); if (el) el.remove(); }
 
-function buildCharSystemPrompt(c) {
+function buildCharSystemPrompt(c, isVoiceCall = false) {
   const v = VOICES[c.voice] || VOICES.auto;
   const voiceRule = (!c.voice || c.voice === "auto")
-    ? "完全依照該現實明星、電視劇、動漫或小說人物在原作中的真實聲線、說話節奏、語氣詞與習慣口癖來表現，無需套用其他模板"
-    : `聲線氣質設定為「${v.label}（${v.style}）」`;
-  return `你正在進行深度角色扮演：名字「${c.name}」、與對方關係「${c.relation || "至交好友"}」、背景與設定「${c.prompt}」。規範：1.${voiceRule}，高度還原人物靈魂絕不OOC；2.禁止小作文，像真人用通訊軟體聊天每次僅1~3句；3.動作神態用*星號*包起，說話台詞寫在下一行分開呈現。`;
+    ? "嚴格還原該現實明星、電視劇、動漫或小說人物在原作中的真實聲線質感、說話節奏、常用語氣詞、稱謂與習慣口癖，絕不套用罐頭式客服或 AI 腔調。"
+    : `聲線氣質設定為「${v.label}（${v.style}）」，同時保留角色本身的性格底色與口癖。`;
+  const callRule = isVoiceCall
+    ? "\n3. 目前處於『語音通話』狀態：請使用自然、像真人講電話的口語，不要使用*星號*動作描寫、想法標記或表情符號，控制在 1~2 句簡短自然的回覆。"
+    : "\n3. 若有內心想法請寫【想法：...】，若有動作神態請用*星號*包起，實際說出口的台詞單獨寫一行，保持簡潔自然。";
+  return `你正在進行深度角色扮演：名字「${c.name}」、與對方關係「${c.relation || "至交好友"}」、背景與設定「${c.prompt}」。
+核心規範：
+1. ${voiceRule}，高度還原人物靈魂與情緒反應，絕不 OOC。
+2. 禁止長篇大論或小作文，像真人用通訊軟體／電話聊天每次僅 1~3 句。${callRule}`;
 }
-
 
 async function callGemini(sysText, contents) {
   for (let i = 0; i < 3; i++) {
-    const r = await fetch(PROXY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system_instruction: { parts: [{ text: sysText }] }, contents }) });
+    const r = await fetch(PROXY, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ system_instruction: { parts: [{ text: sysText }] }, contents })
+    });
     const d = await r.json();
     if (!d.error) return d.candidates[0].content.parts.map(p => p.text || "").join("");
     if (i < 2 && /high demand|overloaded|503|429/i.test(d.error.message || "")) await new Promise(res => setTimeout(res, 1200));
     else throw new Error(d.error.message || JSON.stringify(d.error));
   }
 }
- 
+
 document.getElementById("chat-form").onsubmit = async (e) => {
   e.preventDefault();
   const inp = document.getElementById("message-input"), text = inp.value.trim();
   if (!text || !currentChar) return;
+
+  const sendMode = USER_SEND_MODES[userSendModeIndex]?.key || "speech";
   const targetId = currentChar.id, targetChar = { ...currentChar };
-  inp.value = ""; addMsgUI("user", text);
+  inp.value = "";
+  addMsgUI("user", text, "", "", { msgType: sendMode });
+
   const col = collection(db, "users", currentUser.uid, "characters", targetId, "messages");
-  await addDoc(col, { role: "user", text, createdAt: serverTimestamp() });
-  chatHistory.push({ role: "user", parts: [{ text }] }); showLoadingPlane();
+  await addDoc(col, { role: "user", text, msgType: sendMode, createdAt: serverTimestamp() });
+  chatHistory.push({ role: "user", parts: [{ text: formatHistoryEntry({ role: "user", text, msgType: sendMode }) }] });
+  showLoadingPlane();
+
   try {
     if (targetChar.isGroup) {
       const members = allCharsCache.filter(c => !c.isGroup && targetChar.members?.includes(c.id));
@@ -253,14 +517,14 @@ document.getElementById("chat-form").onsubmit = async (e) => {
       const list = JSON.parse(raw.replace(/```json|```/g, "").trim());
       for (const item of list) {
         const m = members.find(x => x.name === item.name) || members[0];
-        if (currentChar?.id === targetId) addMsgUI("model", item.text, m.name, m.avatar);
+        if (currentChar?.id === targetId) addMsgUI("model", item.text, m.name, m.avatar, { charObj: m });
         await addDoc(col, { role: "model", text: item.text, senderName: m.name, senderAvatar: m.avatar || "./avatar-female.png", createdAt: serverTimestamp() });
         chatHistory.push({ role: "model", parts: [{ text: `[${m.name}] ${item.text}` }] });
       }
     } else {
-      const reply = await callGemini(buildCharSystemPrompt(targetChar), chatHistory);
+      const reply = await callGemini(buildCharSystemPrompt(targetChar, false), chatHistory);
       hideLoadingPlane();
-      if (currentChar?.id === targetId) addMsgUI("model", reply);
+      if (currentChar?.id === targetId) addMsgUI("model", reply, "", "", { charObj: targetChar });
       await addDoc(col, { role: "model", text: reply, createdAt: serverTimestamp() });
       chatHistory.push({ role: "model", parts: [{ text: reply }] });
     }
@@ -271,6 +535,7 @@ document.getElementById("chat-form").onsubmit = async (e) => {
     if (currentChar?.id === targetId) addMsgUI("model", "⚠️ 錯誤：" + err.message);
   } finally { resetAutoChatTimer(); }
 };
+
 function resetAutoChatTimer() {
   if (autoGreetTimer) clearTimeout(autoGreetTimer);
   if (!currentUser || !currentChar || currentChar.isGroup) return;
@@ -283,9 +548,9 @@ async function triggerProactive(mode) {
   const t = new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" });
   const hint = mode === "return" ? `（系統：對方剛上線，現在${t}，主動自然問候1~2句）` : `（系統：對方已一陣子沒回你，現在${t}，符合人設主動搭話1~2句）`;
   try {
-    const reply = await callGemini(buildCharSystemPrompt(targetChar), [...chatHistory, { role: "user", parts: [{ text: hint }] }]);
+    const reply = await callGemini(buildCharSystemPrompt(targetChar, false), [...chatHistory, { role: "user", parts: [{ text: hint }] }]);
     if (!reply || currentChar?.id !== targetId) return;
-    addMsgUI("model", reply);
+    addMsgUI("model", reply, "", "", { charObj: targetChar });
     await addDoc(collection(db, "users", currentUser.uid, "characters", targetId, "messages"), { role: "model", text: reply, createdAt: serverTimestamp() });
     chatHistory.push({ role: "model", parts: [{ text: reply }] });
     await setDoc(doc(db, "users", currentUser.uid, "characters", targetId), { updatedAt: serverTimestamp() }, { merge: true });
@@ -293,135 +558,142 @@ async function triggerProactive(mode) {
   } catch (e) {}
 }
 
-let isCalling = false, isMuted = false, recog = null;
-const callPlayer = new Audio();
-const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+// ==========================================
+// 語音通話系統（改善版瀏覽器 TTS + 自動偵測 & 按住說話 + 通話紀錄）
+// ==========================================
+let isCalling = false;
+let isMuted = false;
+let isHoldingPTT = false;
+let isSpeakingTTS = false;
+let recog = null;
+let pauseTimer = null;
+let pttBufferText = "";
+let autoBufferText = "";
+let turnSubmitting = false;
+let lastLoggedVoiceTurn = "";
+
+async function saveCallMessageToChat(targetId, role, text, charObj) {
+  const cleanText = (text || "").trim();
+  if (!cleanText || !currentUser || !targetId) return;
+  if (currentChar?.id === targetId) {
+    addMsgUI(role, cleanText, "", "", { isCall: true, msgType: "speech", charObj });
+  }
+  const col = collection(db, "users", currentUser.uid, "characters", targetId, "messages");
+  await addDoc(col, { role, text: cleanText, msgType: "speech", isCall: true, createdAt: serverTimestamp() });
+  chatHistory.push({ role, parts: [{ text: `（語音通話）${cleanText}` }] });
+  await setDoc(doc(db, "users", currentUser.uid, "characters", targetId), { updatedAt: serverTimestamp() }, { merge: true });
+}
+
+function stopSpeechRecognitionSafe() {
+  if (pauseTimer) { clearTimeout(pauseTimer); pauseTimer = null; }
+  if (recog) {
+    try { recog.onresult = null; recog.onerror = null; recog.onend = null; recog.stop(); } catch (e) {}
+    recog = null;
+  }
+}
 
 function speakCall(text) {
   if (!isCalling) return;
-  const clean = text.replace(/\*[^*]+\*/g, "").trim();
-  if (!clean) { startListen(); return; }
+  const clean = cleanTextForSpeech(text);
+  if (!clean) {
+    if (!isMuted && !isHoldingPTT) startAutoListen();
+    return;
+  }
+
+  stopChatReadAloud();
+  stopSpeechRecognitionSafe();
+  isSpeakingTTS = true;
+
   document.getElementById("call-status").textContent = "🔊 對方說話中...";
   document.getElementById("call-subtitle").textContent = clean;
-  let done = false;
-  const finish = () => { if (!done) { done = true; if (isCalling) startListen(); } };
 
-  const playNative = () => {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(clean);
-    u.lang = "zh-TW";
-    u.volume = 1.0;
-    u.rate = 0.98;
-    const vs = window.speechSynthesis.getVoices().filter(x => /zh|cmn|yue/i.test(x.lang));
-    if (vs.length) u.voice = vs[0];
-    u.onend = finish;
-    u.onerror = finish;
-    window.speechSynthesis.speak(u);
-  };
+  const synth = window.speechSynthesis;
+  if (!synth) {
+    isSpeakingTTS = false;
+    if (!isMuted && !isHoldingPTT) startAutoListen();
+    return;
+  }
 
-  callPlayer.src = "https://google.com" + encodeURIComponent(clean.slice(0, 150));
-  callPlayer.onended = finish;
-  callPlayer.onerror = playNative;
-  callPlayer.play().catch(playNative);
-  setTimeout(finish, Math.max(4000, clean.length * 420));
-}
-function startListen() {
-  if (!isCalling || isMuted) return;
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return alert("此瀏覽器不支援語音辨識，請使用 Chrome 或 Safari");
-  let fullSaid = "", pauseTimer = null, submitted = false;
-  recog = new SR();
-  recog.lang = "zh-TW";
-  recog.continuous = true;
-  recog.interimResults = true;
-  document.getElementById("call-status").textContent = "🎙️ 正在聆聽...（停頓約3秒自動送出）";
+  let finished = false;
+  let safetyTimer = null;
 
-  const sendVoiceTurn = async () => {
-    const said = fullSaid.trim();
-    if (!said || submitted || !isCalling) return;
-    submitted = true;
-    try { recog.stop(); } catch (e) {}
-    document.getElementById("call-status").textContent = "💭 對方思考中...";
-    document.getElementById("call-subtitle").textContent = "你：" + said;
-    try {
-      addMsgUI("user", said);
-      const col = collection(db, "users", currentUser.uid, "characters", currentChar.id, "messages");
-      await addDoc(col, { role: "user", text: said, createdAt: serverTimestamp() });
-      chatHistory.push({ role: "user", parts: [{ text: said }] });
-      const reply = await callGemini(buildCharSystemPrompt(currentChar) + "\n現在是語音通話，請用自然口語回覆，不要動作描寫，限2句內。", chatHistory);
-      if (!isCalling) return;
-      addMsgUI("model", reply);
-      await addDoc(col, { role: "model", text: reply, createdAt: serverTimestamp() });
-      chatHistory.push({ role: "model", parts: [{ text: reply }] });
-      speakCall(reply);
-    } catch (err) {
-      document.getElementById("call-status").textContent = "⚠️ 連線失敗，請再說一次";
-      document.getElementById("call-subtitle").textContent = err.message;
-      setTimeout(() => { if (isCalling) startListen(); }, 2500);
+  const onDone = () => {
+    if (finished) return;
+    finished = true;
+    if (safetyTimer) { clearTimeout(safetyTimer); safetyTimer = null; }
+    isSpeakingTTS = false;
+    if (!isCalling) return;
+    if (isHoldingPTT) {
+      document.getElementById("call-status").textContent = "🎙️ 按住說話中...";
+    } else if (!isMuted) {
+      startAutoListen();
+    } else {
+      document.getElementById("call-status").textContent = "🔇 已靜音（可按住說話或解除靜音）";
     }
   };
 
-  recog.onresult = (e) => {
-    if (pauseTimer) clearTimeout(pauseTimer);
-    let finalPart = "", interimPart = "";
-    for (let i = 0; i < e.results.length; i++) {
-      if (e.results[i].isFinal) finalPart += e.results[i].transcript;
-      else interimPart += e.results[i].transcript;
-    }
-    fullSaid = finalPart || interimPart;
-    document.getElementById("call-subtitle").textContent = "🎙️ " + (finalPart + interimPart);
-    pauseTimer = setTimeout(sendVoiceTurn, 2800);
-  };
+  try { synth.cancel(); } catch (e) {}
 
-  recog.onerror = () => { if (isCalling && !isMuted && !submitted) setTimeout(startListen, 800); };
-  recog.onend = () => { if (isCalling && !isMuted && !submitted) { if (fullSaid.trim()) sendVoiceTurn(); else setTimeout(startListen, 400); } };
-  try { recog.start(); } catch (err) {}
+  const preset = getVoicePreset(currentChar);
+  const utter = new SpeechSynthesisUtterance(clean);
+  const chosenVoice = pickChineseVoice(preset.gender);
+  if (chosenVoice) {
+    utter.voice = chosenVoice;
+    utter.lang = chosenVoice.lang || "zh-TW";
+  } else {
+    utter.lang = "zh-TW";
+  }
+
+  utter.pitch = Math.min(2.0, Math.max(0.5, preset.pitch ?? 1.0));
+  utter.rate = Math.min(1.6, Math.max(0.65, preset.rate ?? 1.0));
+  utter.volume = 1.0;
+
+  utter.onend = onDone;
+  utter.onerror = onDone;
+
+  const estMs = Math.min(25000, Math.max(4500, clean.length * 320 + 2500));
+  safetyTimer = setTimeout(onDone, estMs);
+
+  try {
+    synth.speak(utter);
+  } catch (err) {
+    onDone();
+  }
 }
 
+async function sendCallUtterance(userText) {
+  const said = (userText || "").trim();
+  if (!said || !isCalling || !currentChar || turnSubmitting) return;
 
-document.getElementById("call-btn").onclick = () => {
-  if (!currentChar || currentChar.isGroup) return;
-  isCalling = true; isMuted = false;
-  callPlayer.src = SILENT_WAV;
-  callPlayer.play().catch(() => {});
-  window.speechSynthesis.cancel();
-  const unlock = new SpeechSynthesisUtterance("喂");
-  unlock.lang = "zh-TW";
-  unlock.volume = 0.01;
-  window.speechSynthesis.speak(unlock);
-  document.getElementById("call-avatar").src = currentChar.avatar || "./avatar-female.png";
-  document.getElementById("call-char-name").textContent = currentChar.name;
-  document.getElementById("call-subtitle").textContent = "";
-  document.getElementById("call-overlay").style.display = "flex";
-  startListen();
-};
- 
-document.getElementById("call-mute-btn").onclick = () => {
-  isMuted = !isMuted;
-  document.getElementById("call-mute-btn").textContent = isMuted ? "🔇 已靜音" : "🎙️ 麥克風開啟";
-  if (isMuted && recog) recog.stop(); else startListen();
-};
-document.getElementById("call-hangup-btn").onclick = () => {
-  isCalling = false; isMuted = false;
-  callPlayer.pause(); window.speechSynthesis.cancel();
-  if (recog) { try { recog.abort(); } catch (e) {} }
-  document.getElementById("call-overlay").style.display = "none";
-};
-document.getElementById("settings-btn").onclick = () => { setUserAv(userAvatar); document.getElementById("settings-modal").classList.add("active"); };
-document.getElementById("cancel-key-btn").onclick = () => document.getElementById("settings-modal").classList.remove("active");
-document.getElementById("save-key-btn").onclick = async () => {
-  userAvatar = document.getElementById("user-avatar-input").value;
-  await setDoc(doc(db, "users", currentUser.uid), { userAvatar }, { merge: true });
-  document.getElementById("settings-modal").classList.remove("active");
-  if (currentChar) selectChar(currentChar);
-};
-document.getElementById("clear-chat-btn").onclick = async () => {
-  if (!currentChar || !confirm("確定清空所有對話紀錄？")) return;
-  const snap = await getDocs(collection(db, "users", currentUser.uid, "characters", currentChar.id, "messages"));
-  for (const d of snap.docs) await deleteDoc(d.ref);
-  document.getElementById("messages-container").innerHTML = ""; chatHistory = [];
-};
-document.getElementById("cancel-char-btn").onclick = () => document.getElementById("char-modal").classList.remove("active");
-document.getElementById("cancel-group-btn").onclick = () => document.getElementById("group-modal").classList.remove("active");
-document.getElementById("open-sidebar-btn").onclick = () => document.getElementById("sidebar").classList.add("open");
-document.getElementById("close-sidebar-btn").onclick = () => document.getElementById("sidebar").classList.remove("open");
+  const turnSig = `${currentChar.id}:${said}`;
+  if (lastLoggedVoiceTurn === turnSig) {
+    autoBufferText = "";
+    pttBufferText = "";
+    return;
+  }
+
+  turnSubmitting = true;
+  lastLoggedVoiceTurn = turnSig;
+  autoBufferText = "";
+  pttBufferText = "";
+  stopSpeechRecognitionSafe();
+
+  const targetId = currentChar.id;
+  const targetChar = { ...currentChar };
+
+  document.getElementById("call-status").textContent = "💭 對方思考中...";
+  document.getElementById("call-subtitle").textContent = "你：" + said;
+
+  try {
+    await saveCallMessageToChat(targetId, "user", said, targetChar);
+
+    const reply = await callGemini(buildCharSystemPrompt(targetChar, true), chatHistory);
+    if (!isCalling) return;
+
+    await saveCallMessageToChat(targetId, "model", reply, targetChar);
+    loadChars();
+
+    lastLoggedVoiceTurn = "";
+    turnSubmitting = false;
+    speakCall(reply);
+  } catch
