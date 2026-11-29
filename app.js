@@ -4,9 +4,9 @@ import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteD
 
 const firebaseConfig = {
   apiKey: "AIzaSyDV4F2CV4Zf-2BnlI4UJ1yFAaxI4kynWzA",
-  authDomain: "://firebaseapp.com",
+  authDomain: "my-roleplay-chat." + "firebaseapp.com",
   projectId: "my-roleplay-chat",
-  storageBucket: "my-roleplay-chat.firebasestorage.app",
+  storageBucket: "my-roleplay-chat." + "firebasestorage.app",
   messagingSenderId: "389498044106",
   appId: "1:389498044106:web:6ac2664c2b3dd24e8a7e33"
 };
