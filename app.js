@@ -1,6 +1,6 @@
-import { initializeApp } from "https://gstatic.com";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com";
-import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp } from "https://gstatic.com";
+import { initializeApp } from "https://gstatic.com/firebasejs/11.0.1/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp } from "https://gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDV4F2CV4Zf-2BnlI4UJ1yFAaxI4kynWzA",
@@ -149,7 +149,7 @@ const voiceName = currentChar?.voice || "Charon";
 const styleGuide = currentChar?.voiceStyle ? "請嚴格模仿以下聲線與說話神韻：「" + currentChar.voiceStyle + "」。" : "請以電視劇專業配音員的口吻，充滿感情與自然停頓。";
 const genderHint = ["Charon", "Puck", "Fenrir"].includes(voiceName) ? "【重要：你現在是男性角色，請務必使用低沉、有磁性的成年男性嗓音說話】" : "【重要：你現在是女性角色，請使用溫柔細膩的女性嗓音說話】";
 const dramaPrompt = genderHint + styleGuide + "請以電視劇演員的專業情感與自然停頓演繹以下台詞（括號或星號內的動作請轉化為語氣情緒，不要念出符號）：\n" + text;
-const res = await fetch("https://googleapis.com" + userApiKey, {
+        const res = await fetch("https://generativelanguage." + "://googleapis.com" + userApiKey, {
       method: "POST",
 headers: { "Content-Type": "application/json" },
 body: JSON.stringify({
